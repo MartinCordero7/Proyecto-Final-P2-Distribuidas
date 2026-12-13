@@ -1,4 +1,4 @@
-name: securetask
+name: securetask-p2-real
 
 services:
   frontend:
@@ -12,7 +12,7 @@ services:
         VITE_FIREBASE_AUTH_DOMAIN: ${FIREBASE_WEB_AUTH_DOMAIN:-}
         VITE_FIREBASE_APP_ID: ${FIREBASE_WEB_APP_ID:-}
     ports:
-      - "127.0.0.1:${APP_PORT:-18083}:8080"
+      - "127.0.0.1:${APP_PORT:-18084}:8080"
     depends_on:
       backend:
         condition: service_healthy
@@ -30,7 +30,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:18083}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:18084}
       BEHIND_PROXY: "true"
       AUTH_MODE: real
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-tu-proyecto-firebase}

@@ -1,4 +1,4 @@
-# Arquitectura de SecureTask
+# Arquitectura base de SecureTask 2.0
 
 ## Responsabilidades
 
@@ -24,10 +24,12 @@ Las operaciones de escritura sobre una tarea son sentencias SQL individuales. La
 
 | Modo | Identidad | Redes y datos |
 | --- | --- | --- |
-| Real | Proyecto de Firebase del estudiante y cuenta de servicio privada en el backend. | Proyecto Compose `securetask-real` y volumen PostgreSQL `pg_data`. El navegador y el backend necesitan salida a Firebase. |
-| Emulador | Firebase Authentication Emulator y proyecto `demo-securetask`. | Proyecto Compose `securetask-demo`, volumen de tareas `pg_demo_data` y volumen local de Auth `firebase_demo_data`. |
+| Real | Proyecto Firebase configurado y cuenta de servicio privada en el backend. | Proyecto Compose `securetask-p2-real` y volumen `securetask-p2-real_pg_data`. El navegador y el backend necesitan salida a Firebase. |
+| Emulador | Firebase Authentication Emulator y proyecto local `demo-securetask`. | Proyecto Compose `securetask-p2-emulator` y volúmenes `securetask-p2-emulator_pg_demo_data` y `securetask-p2-emulator_firebase_demo_data`. |
 
 La red `app` conecta el proxy con la API. Solo el backend se conecta a la red interna `database` junto con PostgreSQL. Los puertos publicados para el navegador y para el emulador están enlazados a la interfaz local. El modo real arranca únicamente con una cuenta de servicio correspondiente al proyecto y sin la variable `FIREBASE_AUTH_EMULATOR_HOST`.
+
+Compose antepone el nombre de cada proyecto a sus redes y volúmenes. En el emulador, la aplicación se publica en 18084, Auth en 9199 y su interfaz en 4001. La Fase 00 validó el modo emulado. Cuando dos aplicaciones usan el mismo proyecto Firebase real, comparten identidades y Custom Claims aunque usen bases de tareas independientes.
 
 ## Decisiones
 

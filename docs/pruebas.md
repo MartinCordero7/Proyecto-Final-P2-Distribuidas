@@ -1,4 +1,6 @@
-# Pruebas y evidencias de SecureTask
+# Pruebas y evidencias heredadas de SecureTask
+
+Este registro describe la práctica original en el commit `c70fa31fd747663b610c0e6e86e613882d4f2224`. Consulta los [resultados de SecureTask 2.0](screenshots/fase-00/README.md) para la ejecución en el entorno independiente.
 
 ## Pruebas automatizadas con Firebase Authentication Emulator
 
@@ -37,7 +39,7 @@ Los casos CP01 a CP15 aprobaron en el emulador. CP16 aprobó mediante comprobaci
 
 Vitest valida reglas de dominio, respuestas HTTP de Express, entornos de Firebase y mensajes de autenticación. Las pruebas de navegador e integración usan cuentas nuevas del emulador por ejecución. La recuperación de contraseña verifica que Firebase Emulator emite la acción de restablecimiento.
 
-Para verificar CP15 con los comandos Docker en otra terminal, ejecuta `npm run test:persistence -- --external-restart`. Cuando el script indique que guardó la tarea, ejecuta `docker compose -f compose.yaml -f compose.emulator.yaml stop` y después `docker compose -f compose.yaml -f compose.emulator.yaml up -d --wait`. Presiona Entrar en la primera terminal para comparar los datos después del reinicio.
+Para reproducir CP15 en SecureTask 2.0 con los comandos Docker en otra terminal, ejecuta `npm run test:persistence -- --external-restart`. Cuando el script indique que guardó la tarea, ejecuta `docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml stop` y después `docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml up -d --wait`. Presiona Entrar en la primera terminal para comparar los datos después del reinicio.
 
 ## Requisitos académicos
 
@@ -74,33 +76,3 @@ El estudiante realizó estas comprobaciones el **12 de diciembre de 2026** en el
 Durante la revisión de las evidencias, se volvió a comprobar el estado `healthy` de los tres servicios y la respuesta HTTP 200 del endpoint `/api/health`. Los resultados de Vitest, Playwright y la prueba de persistencia corresponden a la ejecución previa con el emulador.
 
 Se ocultaron con máscaras opacas los datos personales y privados visibles en E13 a E17. Las capturas conservan los indicadores de autenticación, proveedores, roles, tareas y servicios necesarios para la comprobación.
-
-## Publicación desde PowerShell
-
-Abre PowerShell en la raíz del proyecto con una cuenta que pueda escribir en `.git` y que tenga acceso de publicación al repositorio. Ejecuta los bloques en orden y detente si algún comando devuelve un error.
-
-```powershell
-git status --short
-git remote -v
-git branch --show-current
-node scripts/check-publication.mjs
-```
-
-Comprueba que la rama es `main` y que el remoto `origin` apunta a `https://github.com/MartinCordero7/Distribuidas_Autenticacion_Practica.git`. Revisa la identidad de autor antes de continuar.
-
-```powershell
-git add -- README.md docs/arquitectura.md docs/pruebas.md docs/screenshots/13-inicio-sesion-google.png docs/screenshots/14-dashboard-firebase-real.png docs/screenshots/15-usuarios-firebase-real.png docs/screenshots/16-administrador-firebase-real.png docs/screenshots/17-docker-firebase-real.png
-node scripts/check-publication.mjs --staged
-git diff --cached --stat
-git diff --cached --check
-git commit -m "Documenta la integración real de Firebase y las evidencias finales"
-```
-
-```powershell
-git push -u origin main
-git rev-parse HEAD
-git ls-remote origin refs/heads/main
-git status --short
-```
-
-Los dos identificadores de commit deben coincidir y `git status --short` debe quedar vacío. Abre el [repositorio de entrega](https://github.com/MartinCordero7/Distribuidas_Autenticacion_Practica) sin iniciar sesión y comprueba el README, las capturas y la visibilidad pública.

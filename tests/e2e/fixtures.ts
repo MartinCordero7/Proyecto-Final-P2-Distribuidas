@@ -5,7 +5,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { changeAdminRole } from '../../backend/src/admin-role';
 
 export const emulatorUrl = process.env.SECURETASK_TEST_AUTH_URL ??
-  `http://localhost:${process.env.FIREBASE_AUTH_PORT ?? '9099'}`;
+  `http://localhost:${process.env.FIREBASE_AUTH_PORT ?? '9199'}`;
 export const testPassword = () => randomBytes(18).toString('base64url') + 'aA9!';
 export const testEmail = (label: string) => `${label}-${randomBytes(4).toString('hex')}@example.test`;
 

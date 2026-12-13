@@ -1,4 +1,4 @@
-name: securetask-demo
+name: securetask-p2-emulator
 
 services:
   frontend:
@@ -7,21 +7,21 @@ services:
         VITE_AUTH_MODE: emulator
         VITE_FIREBASE_PROJECT_ID: demo-securetask
         VITE_FIREBASE_API_KEY: demo-securetask-key
-        VITE_FIREBASE_EMULATOR_URL: http://localhost:${FIREBASE_AUTH_PORT:-9099}
+        VITE_FIREBASE_EMULATOR_URL: http://localhost:${FIREBASE_AUTH_PORT:-9199}
 
   backend:
     environment: !override
       NODE_ENV: production
       PORT: "3000"
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:18083}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:18084}
       BEHIND_PROXY: "true"
       AUTH_MODE: emulator
       FIREBASE_PROJECT_ID: demo-securetask
-      FIREBASE_AUTH_EMULATOR_HOST: firebase:9099
+      FIREBASE_AUTH_EMULATOR_HOST: firebase:${FIREBASE_AUTH_PORT:-9199}
       PGHOST: postgres
       PGDATABASE: securetask_demo
       PGUSER: securetask_demo
-      PGPASSWORD: securetask-emulator-local
+      PGPASSWORD: ${EMULATOR_POSTGRES_PASSWORD:?Define EMULATOR_POSTGRES_PASSWORD en .env}
     volumes: !reset []
     depends_on:
       firebase:
@@ -31,7 +31,7 @@ services:
     environment: !override
       POSTGRES_DB: securetask_demo
       POSTGRES_USER: securetask_demo
-      POSTGRES_PASSWORD: securetask-emulator-local
+      POSTGRES_PASSWORD: ${EMULATOR_POSTGRES_PASSWORD:?Define EMULATOR_POSTGRES_PASSWORD en .env}
     volumes: !override
       - pg_demo_data:/var/lib/postgresql/data
 
@@ -39,19 +39,22 @@ services:
     build:
       context: .
       dockerfile: firebase/Dockerfile
+      args:
+        FIREBASE_AUTH_PORT: ${FIREBASE_AUTH_PORT:-9199}
     ports:
-      - "127.0.0.1:${FIREBASE_AUTH_PORT:-9099}:9099"
-      - "127.0.0.1:${FIREBASE_UI_PORT:-4000}:4000"
+      - "127.0.0.1:${FIREBASE_AUTH_PORT:-9199}:${FIREBASE_AUTH_PORT:-9199}"
+      - "127.0.0.1:${FIREBASE_UI_PORT:-4001}:4000"
     networks: [app]
     volumes:
       - firebase_demo_data:/emulator-data
     stop_grace_period: 35s
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-securetask/config').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + process.env.FIREBASE_AUTH_PORT + '/emulator/v1/projects/demo-securetask/config').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
       interval: 5s
       timeout: 4s
       retries: 12
 
 volumes:
+  pg_data: !reset null
   pg_demo_data:
   firebase_demo_data:

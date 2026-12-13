@@ -6,11 +6,11 @@ import { loadEnvFile } from 'node:process';
 import { once } from 'node:events';
 
 if (existsSync('.env')) loadEnvFile();
-const origin = process.env.APP_ORIGIN ?? 'http://localhost:18083';
-const emulator = process.env.SECURETASK_TEST_AUTH_URL ?? `http://localhost:${process.env.FIREBASE_AUTH_PORT ?? '9099'}`;
+const origin = process.env.APP_ORIGIN ?? 'http://localhost:18084';
+const emulator = process.env.SECURETASK_TEST_AUTH_URL ?? `http://localhost:${process.env.FIREBASE_AUTH_PORT ?? '9199'}`;
 const email = `persistencia-${randomBytes(5).toString('hex')}@example.test`;
 const password = randomBytes(24).toString('base64url') + 'aA0!';
-const flags = ['compose', '-f', 'compose.yaml', '-f', 'compose.emulator.yaml'];
+const flags = ['compose', '-p', 'securetask-p2-emulator', '-f', 'compose.yaml', '-f', 'compose.emulator.yaml'];
 
 function compose(...args) {
   execFileSync('docker', [...flags, ...args], { stdio: 'inherit' });
@@ -19,7 +19,8 @@ function compose(...args) {
 async function authenticate(action) {
   const response = await fetch(`${emulator}/identitytoolkit.googleapis.com/v1/accounts:${action}?key=demo-securetask-key`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    // Una conexión abierta antes del reinicio puede quedar obsoleta en el anfitrión.
+    headers: { 'Content-Type': 'application/json', Connection: 'close' },
     body: JSON.stringify({ email, password, returnSecureToken: true }),
   });
   assert.equal(response.status, 200, 'Firebase Emulator debe responder correctamente');
@@ -29,7 +30,7 @@ async function authenticate(action) {
 async function task(path, token, method = 'GET', body) {
   return fetch(`${origin}/api/tasks${path}`, {
     method,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Connection: 'close' },
     body: body ? JSON.stringify(body) : undefined,
   });
 }

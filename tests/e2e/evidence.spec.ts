@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { changeRole, emulatorAuth, login, register, testEmail, testPassword } from './fixtures';
 
-const folder = process.env.SECURETASK_CAPTURE_DIR ?? 'docs/screenshots';
+const folder = process.env.SECURETASK_CAPTURE_DIR ?? '.local/evidence';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
@@ -70,7 +70,7 @@ test('genera evidencias de la ejecución con Auth Emulator', async ({ page, requ
     await changeRole('revoke', admin.localId);
   }
 
-  const uiPort = process.env.FIREBASE_UI_PORT ?? '4000';
+  const uiPort = process.env.FIREBASE_UI_PORT ?? '4001';
   await page.goto(`http://localhost:${uiPort}/auth`);
   await expect(page.getByText('Authentication', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/@example\.test/).first()).toBeVisible();

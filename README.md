@@ -1,10 +1,10 @@
-# SecureTask
+# SecureTask 2.0
 
-SecureTask es una aplicación web para organizar tareas personales. Firebase Authentication gestiona la identidad. Express verifica la sesión y los permisos antes de consultar las tareas en PostgreSQL.
+SecureTask 2.0 es un proyecto académico de Aplicaciones Distribuidas de la Universidad de las Fuerzas Armadas ESPE. Parte de [Distribuidas_Autenticacion_Practica](https://github.com/MartinCordero7/Distribuidas_Autenticacion_Practica) en el commit `c70fa31fd747663b610c0e6e86e613882d4f2224`.
 
 ## Contexto académico
 
-Proyecto práctico de **Aplicaciones Distribuidas**, Universidad de las Fuerzas Armadas ESPE. La actividad compara Firebase Authentication, Amazon Cognito y Microsoft Entra External ID y aplica el proveedor seleccionado en un sistema distribuido.
+La Fase 00 prepara y verifica un entorno independiente de la aplicación heredada. Firebase Authentication gestiona la identidad. Express verifica la sesión y los permisos antes de consultar las tareas en PostgreSQL. Consulta el [plan de implementación](docs/plan-implementacion.md), la [matriz de cumplimiento](docs/matriz-cumplimiento.md) y los [resultados y evidencias de la Fase 00](docs/screenshots/fase-00/README.md).
 
 ## Objetivos
 
@@ -46,7 +46,7 @@ flowchart LR
 
 En el modo emulado, el componente de identidad se ejecuta dentro de un contenedor local adicional. La interacción entre frontend, API e identidad se describe en [Arquitectura](docs/arquitectura.md).
 
-## Características principales
+## Funcionalidades heredadas
 
 - Registro e ingreso con correo y contraseña, inicio de sesión con Google, recuperación y cierre de sesión.
 - Panel personal, perfil, filtros de estado y operaciones de creación, edición, consulta, finalización y eliminación de tareas.
@@ -67,83 +67,98 @@ Firebase incluye el claim `admin: true` en el ID token de la cuenta administrado
 ## Requisitos previos
 
 - Docker Desktop en modo contenedores Linux o Docker Engine con Docker Compose **2.24.4 o posterior**. En Windows, inicia Docker Desktop antes de ejecutar los comandos.
-- Puertos locales 18083 para la aplicación, 9099 para Auth Emulator y 4000 para su interfaz.
+- Puertos locales 18084 para la aplicación, 9199 para Auth Emulator y 4001 para su interfaz.
 - Conectividad para descargar imágenes y dependencias al construir. El modo real también necesita salida a Firebase durante su ejecución.
 - Node.js 24 y npm para ejecutar Vitest y Playwright directamente en el equipo anfitrión. La aplicación en Compose solo requiere Docker.
 - Un proyecto Firebase para el modo real. Para las pruebas con el emulador basta el proyecto local `demo-securetask`.
 
-## Configuración de Firebase desde cero
+## Ejecución mediante Firebase Authentication Emulator
+
+El emulador usa cuentas locales del proyecto `demo-securetask` y un volumen propio. Para preparar el entorno por primera vez desde PowerShell, genera la contraseña de PostgreSQL en `.env`, que Git excluye.
+
+```powershell
+if (-not (Test-Path -LiteralPath '.env')) {
+    $emulatorPassword = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+    if ($LASTEXITCODE -ne 0 -or -not $emulatorPassword) { throw 'No se pudo generar la contraseña local' }
+    @(
+        'APP_PORT=18084'
+        'APP_ORIGIN=http://localhost:18084'
+        'FIREBASE_AUTH_PORT=9199'
+        'FIREBASE_UI_PORT=4001'
+        "EMULATOR_POSTGRES_PASSWORD=$emulatorPassword"
+    ) | Set-Content -LiteralPath '.env' -Encoding ascii
+    Remove-Variable emulatorPassword
+}
+docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml up --build -d --wait
+docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml ps
+```
+
+Abre [SecureTask 2.0](http://localhost:18084) y comprueba la etiqueta **Emulador local** al ingresar. El [endpoint de salud](http://localhost:18084/api/health) debe responder HTTP 200. La [interfaz del emulador](http://localhost:4001/auth) muestra las cuentas locales. Usa direcciones ficticias como `usuario@example.test`.
+
+Compose crea las redes `securetask-p2-emulator_app` y `securetask-p2-emulator_database`, y los volúmenes `securetask-p2-emulator_pg_demo_data` y `securetask-p2-emulator_firebase_demo_data`. Los tres puertos publicados se enlazan a `127.0.0.1`. PostgreSQL y la API se comunican por las redes de Docker.
+
+```powershell
+docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml logs --tail=100
+docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml down
+```
+
+El apagado normal exporta las cuentas del emulador a su volumen. Conserva la contraseña de `.env` mientras uses el mismo volumen de PostgreSQL.
+
+## Configuración opcional de Firebase real
+
+La Fase 00 se verificó con el emulador. Si dos aplicaciones usan el mismo proyecto de Firebase real, comparten las identidades y los Custom Claims. Un cambio de rol en ese proyecto puede afectar a ambas aplicaciones.
 
 1. Abre [Firebase Console](https://console.firebase.google.com/), crea un proyecto para la práctica y anota su **ID del proyecto**. Puedes omitir Google Analytics. Mantén el plan gratuito si cubre la práctica.
 2. En **Configuración del proyecto → General → Tus apps**, registra una aplicación web con el botón **`</>`**. Copia los valores públicos `projectId`, `apiKey`, `authDomain` y `appId`.
 3. Abre **Authentication → Comenzar → Sign-in method**. Habilita **Correo electrónico/contraseña** y guarda. Luego habilita **Google**, selecciona un correo de asistencia para el proyecto y guarda.
 4. En **Authentication → Settings → Authorized domains**, agrega `localhost` para el entorno local. Escribe el dominio sin protocolo ni puerto. Abre la aplicación usando `localhost` de forma consistente.
 5. En **Configuración del proyecto → Cuentas de servicio**, usa una cuenta autorizada del mismo proyecto con permisos de Firebase Authentication para consultar cuentas, gestionar claims y revocar sesiones. Para la práctica, genera la clave privada desde Firebase Console si la política del proyecto lo permite. Guarda el archivo como `secrets/service-account.json` o en una ruta privada fuera del repositorio.
-6. Copia `.env.example` como `.env` y completa la configuración pública, la ruta a la cuenta privada y una contraseña local para PostgreSQL.
+6. Copia `.env.example` como `.env.real` y completa la configuración pública, la ruta a la cuenta privada y una contraseña local para PostgreSQL. Git excluye `.env.real`.
 7. Ejecuta Docker Compose, abre la aplicación y registra una cuenta de prueba. Comprueba que la cuenta aparece en **Authentication → Users**.
 8. Elige otra cuenta de prueba para ADMIN o promueve la cuenta existente con el script de administración. Vuelve a iniciar sesión y verifica ambos roles.
 
 ## Variables de entorno
 
-En PowerShell puedes copiar la plantilla con `Copy-Item .env.example .env`. En Bash usa `cp .env.example .env`.
+Usa `.env` con el emulador y `--env-file .env.real` al ejecutar el modo real.
 
 | Variables | Uso |
 | --- | --- |
 | `APP_PORT`, `APP_ORIGIN` | Puerto local y origen exacto permitido por la API. Actualiza ambos si cambias el puerto. |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_AUTH_DOMAIN`, `FIREBASE_WEB_APP_ID` | Configuración pública del SDK web. El ID también identifica el proyecto en Firebase Admin. |
 | `FIREBASE_SERVICE_ACCOUNT_FILE` | Ruta privada del JSON montado en modo de solo lectura en el backend. Usa barras `/` en rutas Windows. |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Parámetros de la base de datos de modo real. Cambia la contraseña de ejemplo. |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Parámetros de la base de datos del modo real. |
+| `EMULATOR_POSTGRES_PASSWORD` | Contraseña local de la base de datos del emulador. |
 | `FIREBASE_AUTH_PORT`, `FIREBASE_UI_PORT` | Puertos locales del emulador. Solo se usan con la configuración emulada. |
 
 El SDK web se configura al construir el frontend. Reconstruye la imagen si cambias las variables públicas. Las variables de activación del emulador se establecen mediante el segundo archivo Compose.
 
 ## Ejecución con Firebase Authentication real
 
-Desde la carpeta del proyecto con el archivo `.env` configurado, ejecuta:
+Desde la carpeta del proyecto, con el archivo `.env.real` configurado, ejecuta los siguientes comandos.
 
 ```powershell
-docker compose -p securetask-real up --build -d
-docker compose -p securetask-real ps
+docker compose --env-file .env.real -p securetask-p2-real up --build -d --wait
+docker compose --env-file .env.real -p securetask-p2-real ps
 ```
 
-Abre [SecureTask](http://localhost:18083). La API responde en [el endpoint de salud](http://localhost:18083/api/health) una vez que termina la migración y está disponible PostgreSQL.
+Abre [SecureTask 2.0](http://localhost:18084). La API responde en [el endpoint de salud](http://localhost:18084/api/health) cuando termina la migración y está disponible PostgreSQL.
 
 ```powershell
-docker compose -p securetask-real logs --tail=100 frontend backend postgres
+docker compose --env-file .env.real -p securetask-p2-real logs --tail=100 frontend backend postgres
 ```
 
-El proyecto Compose `securetask-real` usa su propia red y su propio volumen de PostgreSQL. Así se conservan las cuentas y tareas del emulador y cada entorno mantiene su base de datos. PostgreSQL se comunica por la red interna sin publicar un puerto en el anfitrión.
-
-El estudiante comprobó el registro y el acceso con correo y contraseña, el inicio de sesión con Google y el acceso administrativo en el proyecto Firebase `task-692b5`. [Resultados de las pruebas y comprobaciones manuales](docs/pruebas.md).
-
-## Ejecución mediante Firebase Authentication Emulator
-
-Puedes iniciar el modo emulado sin configurar un proyecto real ni montar credenciales:
-
-```powershell
-docker compose -f compose.yaml -f compose.emulator.yaml up --build -d
-docker compose -f compose.yaml -f compose.emulator.yaml ps
-```
-
-Abre [SecureTask](http://localhost:18083) y comprueba la etiqueta **Emulador local**. La consola del emulador está en `http://localhost:4000/auth`. Usa cuentas de prueba con datos de ejemplo. El emulador expone acciones de recuperación en su endpoint local `http://localhost:9099/emulator/v1/projects/demo-securetask/oobCodes`. El correo de recuperación se entrega cuando se usa el proveedor real.
-
-```bash
-docker compose -f compose.yaml -f compose.emulator.yaml logs --tail=100
-docker compose -f compose.yaml -f compose.emulator.yaml down
-```
-
-Ambos modos usan el puerto 18083 de forma predeterminada. Para ejecutarlos al mismo tiempo, configura un puerto y origen `APP_PORT` y `APP_ORIGIN` diferentes para uno de ellos. Detén el emulador normalmente para que exporte sus cuentas al volumen local.
+El proyecto Compose `securetask-p2-real` tiene redes y volumen PostgreSQL propios. Ambos modos usan el puerto 18084 de forma predeterminada. Para ejecutarlos simultáneamente, elige un puerto libre para uno y ajusta también su `APP_ORIGIN`.
 
 ## Creación y asignación de administradores
 
 Primero registra la cuenta. Desde el entorno autorizado que controla el contenedor backend, ejecuta:
 
 ```powershell
-docker compose -p securetask-real exec backend node backend/dist/scripts/admin-role.js grant "email:usuario@ejemplo.com"
-docker compose -p securetask-real exec backend node backend/dist/scripts/admin-role.js revoke "email:usuario@ejemplo.com"
+docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml exec backend node backend/dist/scripts/admin-role.js grant "email:usuario@example.test"
+docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml exec backend node backend/dist/scripts/admin-role.js revoke "email:usuario@example.test"
 ```
 
-También puedes pasar `uid:UID_DE_FIREBASE`. En el emulador, antepón `docker compose -f compose.yaml -f compose.emulator.yaml exec -T backend` al mismo comando `node`. Después de asignar o retirar el rol, cierra sesión e ingresa de nuevo para actualizar los permisos. La retirada de ADMIN también revoca las sesiones de la cuenta.
+También puedes pasar `uid:UID_DE_FIREBASE`. Para el modo real, usa `docker compose --env-file .env.real -p securetask-p2-real exec backend` con el mismo comando `node`. Después de asignar o retirar el rol, cierra sesión e ingresa de nuevo para actualizar los permisos. La retirada de ADMIN también revoca las sesiones de la cuenta.
 
 ## API REST
 
@@ -178,23 +193,23 @@ npm run test:e2e
 npm run test:persistence
 ```
 
-Inicia primero los servicios con la configuración del emulador para Playwright y persistencia. Vitest se ejecuta de forma independiente. El script de persistencia detiene y vuelve a levantar los contenedores emulados, por lo que debes ejecutarlo cuando no haya pruebas de navegador en curso. Consulta el detalle en [Pruebas y evidencias](docs/pruebas.md).
+Inicia primero los servicios con la configuración del emulador para Playwright y persistencia. Vitest se ejecuta de forma independiente. El script de persistencia detiene y vuelve a levantar solo `securetask-p2-emulator`, así que ejecútalo cuando no haya pruebas de navegador en curso. Consulta el [catálogo de pruebas heredado](docs/pruebas.md).
 
 Si PowerShell restringe los lanzadores de npm, usa `npm.cmd` y `npx.cmd`.
 
-En PowerShell puedes generar un conjunto nuevo con una ventana de 1920 × 1080 y conservar las evidencias de entrega.
+En PowerShell habilita la captura para ejecutar las 12 pruebas de Playwright. Por defecto, las imágenes se guardan en la carpeta ignorada `.local/evidence`.
 
 ```powershell
 $env:SECURETASK_CAPTURE = '1'
-$env:SECURETASK_CAPTURE_DIR = '.local/evidence'
-npm run test:e2e -- evidence.spec.ts
+npm.cmd run test:e2e
 Remove-Item Env:SECURETASK_CAPTURE
-Remove-Item Env:SECURETASK_CAPTURE_DIR
 ```
 
 Playwright y el script de persistencia leen el archivo `.env` si existe. Si pruebas otro origen desde la terminal, puedes establecer `APP_ORIGIN` y `SECURETASK_TEST_AUTH_URL` en el entorno.
 
-## Capturas reales del funcionamiento
+## Capturas heredadas del proyecto base
+
+Las 17 imágenes de esta sección pertenecen a la práctica original. Las [capturas de SecureTask 2.0](docs/screenshots/fase-00/README.md) corresponden al nuevo entorno.
 
 ### Funcionamiento con Firebase Authentication Emulator
 
@@ -290,13 +305,13 @@ Las capturas corresponden a la comprobación manual del estudiante. Por privacid
 
 | Síntoma | Comprobación |
 | --- | --- |
-| Compose no conecta con Docker | Inicia Docker Desktop en modo Linux y consulta el entorno real con `docker compose -p securetask-real ps`. |
+| Compose no conecta con Docker | Inicia Docker Desktop en modo Linux y consulta los servicios con el comando `ps` del modo elegido. |
 | El backend no inicia en modo real | Verifica la ruta del JSON, que el usuario del contenedor pueda leerlo y que el ID corresponda al mismo proyecto de Firebase. Consulta los logs del backend. |
 | El navegador muestra error de dominio al entrar con Google | Agrega `localhost` en los dominios autorizados, confirma que el proveedor está habilitado y permite ventanas emergentes. |
 | La API responde 403 a una cuenta recién promovida | Cierra la sesión, vuelve a iniciar sesión y comprueba el rol en el perfil. |
 | El navegador recibe 403 al cambiar el puerto | Ajusta `APP_PORT` y `APP_ORIGIN` y vuelve a crear los servicios. Usa el mismo host y puerto configurados. |
 | PostgreSQL mantiene la contraseña anterior | La imagen aplica las variables al crear el volumen. Cambia la contraseña en la base existente o crea un volumen nuevo si puedes descartar sus datos. |
-| El emulador no levanta por un puerto ocupado | Detén la instancia anterior o ajusta `FIREBASE_AUTH_PORT` y `FIREBASE_UI_PORT`. Si ajustas `FIREBASE_AUTH_PORT`, reconstruye el frontend emulado. |
+| El emulador no levanta por un puerto ocupado | Elige puertos libres para `FIREBASE_AUTH_PORT` y `FIREBASE_UI_PORT`. Si cambias el puerto de Auth, vuelve a ejecutar Compose con `up --build` para actualizar Firebase y el frontend. |
 
 ## Consideraciones de seguridad
 
@@ -308,9 +323,7 @@ Las capturas corresponden a la comprobación manual del estudiante. Por privacid
 
 ## Repositorio de entrega
 
-El remoto de entrega es [Distribuidas_Autenticacion_Practica](https://github.com/MartinCordero7/Distribuidas_Autenticacion_Practica). Antes de publicar, revisa los archivos candidatos y las imágenes con `npm run check:publication`.
-
-Con los archivos en el índice, `npm run check:publication -- --staged` revisa el contenido preparado. La rama de entrega es `main`. La [secuencia de publicación desde PowerShell](docs/pruebas.md#publicación-desde-powershell) incluye los comandos de revisión, entrega y verificación del commit remoto.
+El remoto `origin` de entrega es [Proyecto-Final-P2-Distribuidas](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas). Ejecuta `npm run check:publication` y revisa las imágenes visualmente. Con los archivos en el índice, usa `npm run check:publication -- --staged`. La publicación de `main` queda pendiente de revisión y aprobación.
 
 ## Referencias oficiales
 
