@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import type { AdminAccountReader, TokenVerifier, VerifiedIdToken } from './auth-contract.js';
+import { errorCode } from './dependency-failure.js';
 import { forbidden, unauthenticated } from './errors.js';
 
 export type Role = 'USER' | 'ADMIN';
@@ -38,8 +39,7 @@ export function authenticate(verifier: TokenVerifier): RequestHandler {
     try {
       res.locals.identity = identityFrom(await verifier.verifyIdToken(match[1], true));
     } catch (error) {
-      const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
-      if (typeof code === 'string' && rejectedTokens.has(code)) throw unauthenticated();
+      if (rejectedTokens.has(errorCode(error) ?? '')) throw unauthenticated();
       throw error;
     }
     next();
@@ -50,7 +50,13 @@ export function requireAdmin(accounts: AdminAccountReader): RequestHandler {
   return async (_req, res, next) => {
     const identity: Identity = res.locals.identity;
     if (identity.role !== 'ADMIN') throw forbidden();
-    const account = await accounts.getUser(identity.uid);
+    let account;
+    try {
+      account = await accounts.getUser(identity.uid);
+    } catch (error) {
+      if (errorCode(error) === 'auth/user-not-found') throw unauthenticated();
+      throw error;
+    }
     if (account.disabled || roleFor(account.customClaims?.admin) !== 'ADMIN') throw forbidden();
     next();
   };

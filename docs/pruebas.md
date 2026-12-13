@@ -1,5 +1,35 @@
 # Pruebas y evidencias de SecureTask 2.0
 
+## Fase 11 · Manejo integral de excepciones
+
+| Ejecución | Resultado final |
+| --- | --- |
+| Referencia `c04313b` | Vitest 77/77 y Playwright 17/17 con PostgreSQL y Auth Emulator. |
+| Compilación | TypeScript, Vite y comprobación estricta del backend y sus contratos aprobados. Vite conservó los avisos de directivas de React Router. |
+| Vitest completo | 94/94. Incluye validación, acceso, conflicto, fallos de dependencias y migración. LSP 16/16 más una prueba HTTP por adaptador, ISP 7/7 y DIP 9/9 con dobles. |
+| Playwright completo | 18/18. Se conservan sesión, roles, propiedad, CRUD, filtros, historial y recuperación del conflicto. El caso nuevo verifica el mensaje 503 y el borrador conservado. |
+| Fallos de infraestructura | PostgreSQL y Auth Emulator desechables devolvieron 503 al detenerse y HTTP 200 al recuperarse. El backend conservó su contenedor y los datos conservaron su versión e historial. |
+| ACID y CP15 | Casos ACI, CON, AIS y DUR aprobados. CP15 volvió a conservar identidad y tarea tras reiniciar la pila temporal. |
+
+[Matriz de excepciones](screenshots/fase-11/matriz-excepciones.md) · [Respuestas HTTP](screenshots/fase-11/respuestas-http.txt) · [Indisponibilidad y recuperación](screenshots/fase-11/infraestructura.txt) · [Regresión](screenshots/fase-11/regresion.txt) · [Despliegue](screenshots/fase-11/despliegue.txt)
+
+Para ejecutar los casos HTTP y de frontend con dobles, desde la raíz:
+
+```powershell
+npm.cmd test -- backend/tests/http.test.ts -t EXC --reporter=verbose
+npm.cmd test -- backend/tests/migrate-errors.test.ts frontend/tests/api-response.test.ts --reporter=verbose
+```
+
+Para la prueba real, primero [prepara la pila de ACID en loopback](#preparar-la-pila-acid). El script verifica etiqueta de proyecto, puertos, modo emulado y volúmenes propios antes de detener una dependencia.
+
+```powershell
+node scripts/test-dependency-recovery.mjs
+node scripts/test-dependency-recovery.mjs --firebase
+npm.cmd run test:e2e -- tests/e2e/exceptions.spec.ts
+```
+
+El primero comprueba PostgreSQL y el segundo añade Auth Emulator. La recuperación de Auth usa un nuevo inicio de sesión con el mismo UID. El caso de navegador inyecta el 503 únicamente en la página de pruebas y confirma su efecto sobre la interfaz. Repite CP15 con `--external-restart` para que el reinicio apunte a la pila desechable.
+
 ## Fases 07 a 10 · Regresión ACID y SOLID
 
 | Nivel | Resultado |

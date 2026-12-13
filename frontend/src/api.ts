@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
+import { ApiError, clearSessionSafely, readApiResponse } from './api-response';
 import { endSession, useAccount, type Role } from './session';
+
+export { ApiError } from './api-response';
 
 export const statusLabels = { pending: 'Pendiente', in_progress: 'En progreso', completed: 'Completada' } as const;
 export const priorityLabels = { low: 'Baja', medium: 'Media', high: 'Alta' } as const;
@@ -39,12 +42,6 @@ export interface Profile {
 
 interface RequestOptions { method?: string; body?: unknown; signal?: AbortSignal }
 
-export class ApiError extends Error {
-  constructor(message: string, readonly status: number, readonly code?: string) {
-    super(message);
-  }
-}
-
 export function isTaskVersionConflict(error: unknown) {
   return error instanceof ApiError && error.status === 409 && error.code === 'TASK_VERSION_CONFLICT';
 }
@@ -55,28 +52,33 @@ export async function request<T>(user: User, path: string, options: RequestOptio
   try {
     token = await user.getIdToken();
   } catch (error) {
-    const code = (error as { code?: string }).code;
+    const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
     if (code === 'auth/user-token-expired' || code === 'auth/user-disabled' || code === 'auth/invalid-user-token') {
-      await endSession(user);
+      if (!signal?.aborted) await clearSessionSafely(() => endSession(user));
+      throw new Error('Inicia sesión para continuar.');
+    }
+    if (code === 'auth/network-request-failed') {
+      throw new Error('No se pudo conectar con el servicio de autenticación. Vuelve a intentarlo.');
     }
     throw new Error('No se pudo comprobar tu sesión. Vuelve a intentarlo.');
   }
-  const response = await fetch(`/api${path}`, {
-    method,
-    signal,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (response.status === 401 && !signal?.aborted) await endSession(user);
-  if (response.status === 204) return undefined as T;
-
-  const result = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(result?.error?.fields?.[0]?.message ??
-    result?.error?.message ?? 'El servicio no está disponible. Vuelve a intentarlo.', response.status, result?.error?.code);
-  return result.data as T;
+  const payload = body === undefined ? undefined : JSON.stringify(body);
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      signal,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      body: payload,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new Error('No se pudo conectar con el servicio. Vuelve a intentarlo.');
+  }
+  return readApiResponse<T>(response, () => endSession(user), signal);
 }
 
 type Result<T> = { state: 'loading' } | { state: 'ready'; data: T } | { state: 'error'; message: string };

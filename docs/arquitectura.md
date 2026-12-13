@@ -35,6 +35,10 @@ En la Fase 06, `server.ts` crea `pg.Pool`, inicializa Firebase Admin y migra la 
 
 El chequeo HTTP de Docker sigue alcanzando `/api/health`. El adaptador inyectado ejecuta `SELECT 1` para comprobar PostgreSQL. El emulador de Firebase tiene su propio healthcheck. [Comprobación HTTP](../backend/src/app.ts#L44) · [Compose emulado](../compose.emulator.yaml#L50)
 
+## Fronteras de errores
+
+El middleware central de Express entrega el contrato HTTP. Las fronteras PostgreSQL y Firebase identifican fallos de dependencia sin pasar sus mensajes al cliente. El compromiso de versión, la validación y el control por propietario conservan sus respuestas. Salud devuelve HTTP 503 si se reconoce indisponibilidad PostgreSQL y 500 cuando el fallo es inesperado. [Flujo de manejo de excepciones](excepciones.md)
+
 ## Modelo de datos de tareas e historial
 
 ```mermaid

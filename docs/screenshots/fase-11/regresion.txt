@@ -1,0 +1,38 @@
+Fase 11 · Regresión integral y conservación de SOLID y ACID.
+Referencia c04313b: Vitest 77/77, Playwright 17/17 con los servicios aislados.
+Final: compilaciones TypeScript y Vite aprobadas. tsc --noEmit --strict sobre suites de backend aprobó.
+Avisos de Vite: las directivas de React Router ya estaban en la referencia.
+
+Test Files  9 passed (9)
+Tests  94 passed (94)
+LSP: 16/16 + router 1/1 con PostgreSQL y 16/16 + router 1/1 en memoria. ISP 7/7. DIP 9/9 con dobles.
+ACI, CON y AIS aprobadas en PostgreSQL. EXC-CP12/13 comprobaron invariante y rollback, incluido el descarte del cliente del migrador ante fallo de ROLLBACK.
+
+Playwright, incluidos SRP, OCP, roles, propiedad, historial, recuperación de conflicto y error temporal del frontend:
+✓   1 tests\e2e\admin-filters.spec.ts:25:1 › OCP aplica el estado antes de paginar y conserva el contrato sin filtros (602ms)
+✓   2 tests\e2e\admin-filters.spec.ts:88:1 › OCP combina prioridad y estado en la API y permite limpiar filtros desde el listado (1.3s)
+✓   3 tests\e2e\admin.spec.ts:4:1 › CP12 y CP14 USER sin acceso administrativo ni cambio de rol desde el cliente (451ms)
+✓   4 tests\e2e\admin.spec.ts:22:1 › CP13 ADMIN puede consultar el panel y pierde el acceso al retirar el rol (692ms)
+✓   5 tests\e2e\auth.spec.ts:4:1 › CP01 registro con correo y rol USER (381ms)
+✓   6 tests\e2e\auth.spec.ts:14:1 › CP02 inicio de sesión con credenciales válidas (293ms)
+✓   7 tests\e2e\auth.spec.ts:22:1 › CP03 contraseña incorrecta (293ms)
+✓   8 tests\e2e\auth.spec.ts:30:1 › CP04 cierre de sesión (368ms)
+✓   9 tests\e2e\auth.spec.ts:39:1 › CP05 acceso privado anónimo (176ms)
+✓  10 tests\e2e\auth.spec.ts:45:1 › CP06 y CP07 API sin sesión o con un token inválido (15ms)
+✓  11 tests\e2e\auth.spec.ts:53:1 › recuperación solicitada mediante Firebase Emulator (326ms)
+✓  12 tests\e2e\evidence.spec.ts:13:1 › genera evidencias de la ejecución con Auth Emulator (3.0s)
+✓  13 tests\e2e\exceptions.spec.ts:4:1 › EXC-CP17 muestra indisponibilidad temporal sin perder el formulario ni reintentar (522ms)
+✓  14 tests\e2e\task-history.spec.ts:5:1 › ACID E2E registra y muestra solo cambios de estado al propietario (1.3s)
+✓  15 tests\e2e\task-history.spec.ts:56:1 › ACID E2E preserva el borrador ante HTTP 409 y permite cargar la versión actual (694ms)
+✓  16 tests\e2e\tasks.spec.ts:4:1 › CP08, CP09 y CP10 crear, editar, completar y eliminar desde el panel (944ms)
+✓  17 tests\e2e\tasks.spec.ts:33:1 › CP11 el propietario lo decide el backend y los demás reciben 404 (123ms)
+✓  18 tests\e2e\tasks.spec.ts:65:1 › SRP conserva Location, la validación del PATCH y el DELETE sin cuerpo (82ms)
+18 passed (13.4s)
+
+Durabilidad y CP15 en la pila temporal:
+DUR-CP01/03/04 reinicio, SQL y API · contenedor 48dcef17ed00 · volumen idéntico · versión 3 · 2 eventos · SHA-256 e2a3ebeaf3ecfd0f71f12bacac1a212fb2e6ecb9fc00eb02e485b06729cc9e54
+DUR-CP02/03/04 recreación, SQL y API · contenedor ad953c75ae8d · volumen idéntico · versión 3 · 2 eventos · SHA-256 e2a3ebeaf3ecfd0f71f12bacac1a212fb2e6ecb9fc00eb02e485b06729cc9e54
+DUR-CP05 SIGKILL y recuperación, SQL y API · contenedor ad953c75ae8d · volumen idéntico · versión 3 · 2 eventos · SHA-256 e2a3ebeaf3ecfd0f71f12bacac1a212fb2e6ecb9fc00eb02e485b06729cc9e54
+Pila temporal antes del reinicio: GET /api/health -> HTTP 200.
+CP15 aprobado: la identidad y la tarea se conservaron después de reiniciar los servicios.
+Pila temporal después del reinicio: GET /api/health -> HTTP 200.

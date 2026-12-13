@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { classifyPostgresError, connectPostgres, readPostgres, writePostgres } from './postgres.js';
 import { changedTaskFields } from './task-changes.js';
 import { taskFilterStrategies } from './task-filter-strategies.js';
 import { composeTaskFilters, type TaskFilterValues } from './task-filters.js';
@@ -17,14 +18,14 @@ export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, 
   constructor(private readonly db: Pick<Pool, 'query' | 'connect'>) {}
 
   async list(ownerUid: string) {
-    const result = await this.db.query<Task>(
+    const result = await readPostgres<Task>(this.db,
       `SELECT ${taskColumns} FROM tasks WHERE owner_uid = $1 ORDER BY created_at DESC, id DESC`, [ownerUid],
     );
     return result.rows;
   }
 
   async create(ownerUid: string, task: CreateTaskInput) {
-    const result = await this.db.query<Task>(
+    const result = await writePostgres<Task>(this.db,
       `INSERT INTO tasks (owner_uid, title, description, status, priority)
        VALUES ($1, $2, $3, $4, $5) RETURNING ${taskColumns}`,
       [ownerUid, task.title, task.description, task.status, task.priority],
@@ -33,20 +34,22 @@ export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, 
   }
 
   async read(ownerUid: string, id: string): Promise<Task | undefined> {
-    const result = await this.db.query<Task>(
+    const result = await readPostgres<Task>(this.db,
       `SELECT ${taskColumns} FROM tasks WHERE owner_uid = $1 AND id = $2`, [ownerUid, id],
     );
     return result.rows[0];
   }
 
   async update(ownerUid: string, id: string, patch: UpdateTaskInput): Promise<TaskUpdateResult> {
-    const client = await this.db.connect();
+    const client = await connectPostgres(this.db);
     let discard = false;
+    let outcome: 'safe' | 'uncertain' = 'safe';
     try {
       // ACID - ATOMICIDAD: BEGIN, actualización, historial y COMMIT usan el mismo cliente.
       await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
       const result = await updateOwnedTask(client, ownerUid, id, patch);
       // ACID - DURABILIDAD: se responde después de COMMIT. PostgreSQL conserva los cambios con su WAL y volumen.
+      outcome = 'uncertain';
       await client.query('COMMIT');
       return result;
     } catch (error) {
@@ -56,14 +59,14 @@ export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, 
       } catch {
         discard = true;
       }
-      throw error;
+      throw classifyPostgresError(error, outcome);
     } finally {
       client.release(discard);
     }
   }
 
   async listHistory(ownerUid: string, id: string): Promise<TaskHistoryEvent[] | undefined> {
-    const { rows } = await this.db.query<TaskHistoryEvent | { id: null }>(
+    const { rows } = await readPostgres<TaskHistoryEvent | { id: null }>(this.db,
       `SELECT h.id, h.previous_status AS "previousStatus", h.new_status AS "newStatus",
               h.changed_at AS "changedAt", h.task_version AS "taskVersion"
        FROM tasks t LEFT JOIN task_history h ON h.task_id = t.id
@@ -76,7 +79,7 @@ export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, 
   }
 
   async remove(ownerUid: string, id: string) {
-    const result = await this.db.query('DELETE FROM tasks WHERE owner_uid = $1 AND id = $2', [ownerUid, id]);
+    const result = await writePostgres(this.db, 'DELETE FROM tasks WHERE owner_uid = $1 AND id = $2', [ownerUid, id]);
     return result.rowCount === 1;
   }
 
@@ -84,7 +87,7 @@ export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, 
     const offset = (page - 1) * size;
     const { where, values } = composeTaskFilters(taskFilterStrategies, filters);
     if (!where) {
-      const result = await this.db.query<Task>(
+      const result = await readPostgres<Task>(this.db,
         `SELECT ${taskColumns} FROM tasks ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`,
         [size + 1, offset],
       );
@@ -92,7 +95,7 @@ export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, 
     }
 
     // El agregado produce una fila aun cuando la página está vacía.
-    const result = await this.db.query<(Task | { id: null }) & { total: string }>(
+    const result = await readPostgres<(Task | { id: null }) & { total: string }>(this.db,
       `WITH matching AS NOT MATERIALIZED (
          SELECT ${taskColumns} FROM tasks ${where}
        )
@@ -115,7 +118,7 @@ export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, 
   }
 
   async countByStatus() {
-    const result = await this.db.query<{ status: Task['status']; count: number }>(
+    const result = await readPostgres<{ status: Task['status']; count: number }>(this.db,
       'SELECT status, count(*)::int AS count FROM tasks GROUP BY status',
     );
     const counts = { pending: 0, in_progress: 0, completed: 0 };

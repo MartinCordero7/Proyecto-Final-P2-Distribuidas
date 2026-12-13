@@ -120,6 +120,7 @@ describe.runIf(process.env.SECURETASK_ACID_POSTGRES === '1')('PostgreSQL desecha
       console.info('ACI-CP02 SQLSTATE P0702 confirmó UPDATE previo al fallo. SQL independiente: misma fila completa y mismos eventos tras ROLLBACK.');
       console.info('ACI-CP02 SQL antes: ' + JSON.stringify(before));
       console.info('ACI-CP02 SQL después: ' + JSON.stringify(after));
+      console.info('EXC-CP13: el fallo del INSERT preservó la excepción PostgreSQL, la fila y el historial.');
     } finally {
       await observer.query('DROP TRIGGER IF EXISTS acid_test_reject_history ON task_history');
       await observer.query('DROP FUNCTION acid_test_reject_history()');
@@ -131,6 +132,24 @@ describe.runIf(process.env.SECURETASK_ACID_POSTGRES === '1')('PostgreSQL desecha
     expect(writer.waitingCount).toBe(0);
     expect(writer.idleCount).toBe(writer.totalCount);
     console.info('ACI-CP05 confirmó una edición posterior, con los clientes devueltos al pool.');
+  });
+
+  it('EXC-CP12 trata una restricción interna de historial como HTTP 500 y revierte la edición', async () => {
+    const uid = 'exc-internal-constraint';
+    const task = await create(uid);
+    const before = await snapshot(task.id);
+    await observer.query(`ALTER TABLE task_history ADD CONSTRAINT exc_test_history_actor
+      CHECK (changed_by <> 'exc-internal-constraint')`);
+    try {
+      const result = await patch(task.id, { version: 1, status: 'completed' }, uid);
+      expect(result.status).toBe(500);
+      const payload = await result.json();
+      expect(payload).toEqual({ error: { code: 'INTERNAL_ERROR', message: 'No se pudo completar la operación.' } });
+      expect(await snapshot(task.id)).toEqual(before);
+      console.info('EXC-CP12 PostgreSQL CHECK interno → HTTP 500 ' + JSON.stringify(payload) + ' · datos y versión intactos.');
+    } finally {
+      await observer.query('ALTER TABLE task_history DROP CONSTRAINT exc_test_history_actor');
+    }
   });
 
   it('ACI-CP03 una edición de título incrementa la versión y un parche idéntico la conserva', async () => {

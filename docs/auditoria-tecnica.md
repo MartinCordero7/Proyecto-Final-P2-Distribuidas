@@ -161,6 +161,8 @@ Seguimiento de fases 07 a 10. **ACID-001**, **ACID-002**, **ACID-003** y **ACID-
 
 ### Excepciones y observabilidad
 
+Seguimiento de la Fase 11. **EXC-001**, **EXC-002** y **EXC-003** quedaron cerrados dentro de los escenarios probados. La API verifica clasificación, respuestas seguras, rollback y recuperación en PostgreSQL y Firebase Emulator. El cliente caracteriza caída temporal, validación, formato exitoso, 204 y 401. **DOCKER-003** continúa pendiente de la Fase 17. [Implementación de excepciones](excepciones.md)
+
 | ID y requisito | Evidencia e impacto | Prioridad y fase | Propuesta y criterio de aceptación |
 | --- | --- | --- | --- |
 | EXC-001 · Clasificación y diagnóstico | Un fallo de dependencia cae en 500 al igual que un bug. El rollback fallido puede sustituir la causa del migrador. Esto dificulta decidir si el servicio se puede recuperar o si existe un defecto. [Fallback, líneas 31–36](../backend/src/errors.ts#L31) · [Rollback, líneas 18–23](../backend/src/migrate.ts#L18) | Alta · 11 | Clasificar fallos conocidos por operación, mapear 503 solo para indisponibilidad aplicable y preservar causa. Dobles verifican 500, 503 y respuestas sin detalles internos. |

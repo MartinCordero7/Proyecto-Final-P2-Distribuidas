@@ -1,0 +1,13 @@
+Fase 11 · Indisponibilidad y recuperación en securetask-p2-acid-validation.
+Servicios con volúmenes propios. Express conservó su contenedor y su proceso en los ensayos.
+Parada aislada verificada: pg devolvió ENOTFOUND; el SDK devolvió app/network-error con causa ENOTFOUND.
+Las respuestas 503 se compararon con el objeto público exacto. El ensayo compara tarea, versión e historial completos tras recuperar cada dependencia.
+
+Antes de la interrupción: HTTP 200, tarea sintética en versión 2 y un evento.
+EXC-CP10 PostgreSQL detenido /api/health → HTTP 503 {"error":{"code":"DEPENDENCY_UNAVAILABLE","message":"El servicio no está disponible temporalmente. Vuelve a intentarlo."}} · 3999 ms
+EXC-CP10 PostgreSQL detenido /api/tasks/:id/history → HTTP 503 {"error":{"code":"DEPENDENCY_UNAVAILABLE","message":"El servicio no está disponible temporalmente. Vuelve a intentarlo."}} · 3959 ms
+EXC-CP10 PostgreSQL detenido · PATCH no adquirió conexión → HTTP 503.
+EXC-CP14 PostgreSQL recuperado → salud, tarea e historial HTTP 200. Misma versión y evento. API sin reinicio.
+EXC-CP11 Auth Emulator detenido /api/tasks/:id → HTTP 503 {"error":{"code":"DEPENDENCY_UNAVAILABLE","message":"El servicio no está disponible temporalmente. Vuelve a intentarlo."}} · 9000 ms
+Auth Emulator detenido · salud SQL HTTP 200 · solicitud sin token HTTP 401.
+EXC-CP11 Auth Emulator recuperado → nuevo inicio de sesión del mismo UID, acceso HTTP 200 y datos intactos.

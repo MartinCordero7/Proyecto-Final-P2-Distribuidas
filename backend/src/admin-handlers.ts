@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import type { UserLister } from './auth-contract.js';
 import { roleFor } from './auth.js';
+import { errorCode } from './dependency-failure.js';
 import { HttpError } from './errors.js';
 import { taskPageQuery } from './task-input.js';
 import type { AdminTaskReader, TaskStatusReader } from './task-repository-contract.js';
@@ -28,7 +29,7 @@ export function listAdminUsers(users: UserLister, pageSize: number): RequestHand
     try {
       page = await users.listUsers(pageSize, cursor);
     } catch (error) {
-      if (error && typeof error === 'object' && 'code' in error && error.code === 'auth/invalid-page-token') {
+      if (errorCode(error) === 'auth/invalid-page-token') {
         throw new HttpError(400, 'INVALID_CURSOR', 'El cursor de usuarios no es válido.');
       }
       throw error;

@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
+import { DependencyFailure } from './dependency-failure.js';
 
 export class HttpError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
@@ -11,14 +12,23 @@ export const unauthenticated = () => new HttpError(401, 'UNAUTHENTICATED', 'Inic
 export const forbidden = () => new HttpError(403, 'FORBIDDEN', 'Esta operación requiere el rol ADMIN.');
 export const missing = () => new HttpError(404, 'NOT_FOUND', 'No se encontró el recurso.');
 
-export const handleError: ErrorRequestHandler = (error, _req, res, next) => {
-  if (res.headersSent) return next(error);
+const bodyErrorTypes = new Set([
+  'entity.parse.failed', 'entity.too.large', 'request.size.invalid', 'charset.unsupported', 'encoding.unsupported',
+]);
+
+// Express deriva aquí tanto excepciones síncronas como promesas rechazadas.
+// Solo se exponen campos del contrato público y categorías diagnósticas predefinidas.
+export const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+  if (res.headersSent) return next(new Error('Falló una respuesta ya iniciada.'));
   if (error instanceof ZodError) {
     res.status(400).json({
       error: {
         code: 'INVALID_INPUT',
         message: 'Revisa los campos enviados.',
-        fields: error.issues.map(({ path, message }) => ({ field: path.join('.'), message })),
+        fields: error.issues.map(issue => ({
+          field: issue.path.join('.'),
+          message: issue.code === 'unrecognized_keys' ? 'La solicitud contiene campos no permitidos.' : issue.message,
+        })),
       },
     });
     return;
@@ -28,10 +38,22 @@ export const handleError: ErrorRequestHandler = (error, _req, res, next) => {
     res.status(error.status).json({ error: { code: error.code, message: error.message } });
     return;
   }
-  if (error?.type === 'entity.parse.failed' || error?.type === 'entity.too.large') {
+  if (error && typeof error === 'object' && 'type' in error &&
+      typeof error.type === 'string' && bodyErrorTypes.has(error.type)) {
     res.status(400).json({ error: { code: 'INVALID_BODY', message: 'El cuerpo JSON es inválido o supera el límite.' } });
     return;
   }
-  console.error('Error interno atendiendo una solicitud.');
+  if (error instanceof DependencyFailure) {
+    // Nunca se registra la causa cruda: puede incluir SQL, datos de conexión o mensajes del SDK.
+    console.error('Falló una dependencia.', error.dependency, error.reason);
+    if (error.reason === 'unavailable') {
+      res.status(503).json({
+        error: { code: 'DEPENDENCY_UNAVAILABLE', message: 'El servicio no está disponible temporalmente. Vuelve a intentarlo.' },
+      });
+      return;
+    }
+  } else {
+    console.error('Error interno atendiendo una solicitud.');
+  }
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'No se pudo completar la operación.' } });
 };

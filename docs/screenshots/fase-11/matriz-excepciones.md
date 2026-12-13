@@ -1,0 +1,19 @@
+# Matriz de excepciones de SecureTask 2.0
+
+| Origen y escenario | Resultado o excepción | HTTP y código público | Respuesta pública | Información interna y tratamiento | Prueba |
+| --- | --- | --- | --- | --- | --- |
+| Zod en tareas y filtros ADMIN | `ZodError` | 400 `INVALID_INPUT` | Revisa los campos enviados, con validaciones específicas | Se conservan rutas de campos conocidos. El mensaje de campos desconocidos es fijo y evita copiar nombres arbitrarios. | EXC-CP01, EXC-CP15 |
+| Parser HTTP | JSON malformado, límite, longitud o codificación incompatibles | 400 `INVALID_BODY` | El cuerpo JSON es inválido o supera el límite | Usa tipos de body-parser. El cuerpo original queda fuera de la respuesta y los registros. | EXC-CP02 |
+| Cursor de usuarios | `auth/invalid-page-token` en listado | 400 `INVALID_CURSOR` | El cursor de usuarios no es válido | Se valida y traduce en la operación que consume el cursor. | EXC-CP01 |
+| Bearer o Firebase Admin | Credencial ausente, formato inválido, token inválido, expirado o revocado, usuario deshabilitado al verificar | 401 `UNAUTHENTICATED` | Inicia sesión para continuar, con `WWW-Authenticate` | Se distinguen códigos conocidos del SDK y se conserva el rechazo cerrado. | EXC-CP03/04 |
+| Guard ADMIN | Rol insuficiente o claim vigente ausente | 403 `FORBIDDEN` | La operación requiere ADMIN | Se verifica la cuenta actual. Si desapareció antes de la lectura administrativa, se devuelve 401. | EXC-CP05, CP13 |
+| CRUD personal e historial | Ausencia o propiedad ajena | 404 `NOT_FOUND` | No se encontró el recurso | El repositorio filtra por UID e ID y conserva la misma respuesta para ambas situaciones. | EXC-CP06/07, CP11 |
+| Edición de una tarea propia | Resultado de conflicto de versión | 409 `TASK_VERSION_CONFLICT` | La tarea fue modificada por otra operación | Se valida la propiedad antes de comparar versiones. El conflicto conserva la fila y el historial. | EXC-CP08, AIS-CP02/03/05 |
+| Error inesperado en handler o dependencia | Rechazo desconocido o fallo de configuración | 500 `INTERNAL_ERROR` | No se pudo completar la operación | Error genérico, sin contenido crudo en respuesta o registro. | EXC-CP09/15/16 |
+| Restricción interna PostgreSQL | `23502`, `23503`, `23505` o `23514` | 500 `INTERNAL_ERROR` | Igual que el fallo inesperado | Categoría diagnóstica interna de restricción. Se conserva la causa y se revierte la transacción cuando corresponda. | EXC-CP12/13 |
+| PostgreSQL aborta una transacción o se pierde confirmación | `40001`, `40P01` u otro fallo de resultado incierto | 500 `INTERNAL_ERROR` | Igual que el fallo inesperado | Se preserva la causa y se libera o descarta el cliente. La respuesta evita inducir el reenvío de una escritura incierta. | EXC-CP10/13, ACI-CP02/05 |
+| PostgreSQL detenido | Conexión rechazada, SQLSTATE temporal o DNS de ejecución retirado | 503 `DEPENDENCY_UNAVAILABLE` | El servicio no está disponible temporalmente | Clasificación durante adquisición, lectura o antes de confirmar. La respuesta omite identificadores de dependencia y conexión. | EXC-CP10/14, parada real |
+| Firebase no responde | Tiempo de espera, transporte identificado o estado HTTP temporal explícito | 503 `DEPENDENCY_UNAVAILABLE` | Igual que PostgreSQL detenido | Se distingue de credenciales y permisos del SDK. En Compose se reconoce la pérdida del nombre del emulador identificado. | EXC-CP11 |
+| Fetch, formato y sesión del navegador | 503, error de red, respuesta irregular o limpieza de sesión fallida | Conserva el estado HTTP cuando existe | Mensaje seguro en español y formulario conservado en 503 | Conserva el contrato de 204, ignora fallos secundarios de limpieza y usa un error seguro si falta el sobre `data`. | EXC-CP17 |
+
+El limitador, el rechazo de origen y las rutas mantienen `429 RATE_LIMIT`, `403 ORIGIN_FORBIDDEN` y `404 NOT_FOUND` donde corresponden. [Política HTTP](../../excepciones.md)

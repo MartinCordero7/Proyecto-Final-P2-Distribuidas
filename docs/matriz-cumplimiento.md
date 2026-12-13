@@ -1,6 +1,6 @@
 # Matriz de cumplimiento de SecureTask 2.0
 
-Estado tras el bloque de fases 07 a 10. La [auditoría técnica de la Fase 01](auditoria-tecnica.md) conserva el diagnóstico de referencia y la [hoja de ruta](plan-implementacion.md) fija los criterios de cierre.
+Estado tras la Fase 11. La [auditoría técnica de la Fase 01](auditoria-tecnica.md) conserva el diagnóstico de referencia y la [hoja de ruta](plan-implementacion.md) fija los criterios de cierre.
 
 | Requisito académico | Fase | Estado y evidencia |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Estado tras el bloque de fases 07 a 10. La [auditoría técnica de la Fase 01](a
 | ACID · Consistencia mediante un escenario práctico | 01 y 08 | Cumplido para las invariantes evaluadas. ACID-002 cerrado. Restricciones PostgreSQL, API, propiedad, cascada y migraciones verificadas. [Evidencia](screenshots/fase-08/consistencia.txt) |
 | ACID · Aislamiento mediante un escenario práctico | 01 y 09 | Cumplido para actualizaciones concurrentes sobre la misma versión bajo READ COMMITTED. ACID-003 cerrado. Se observó un 200, un 409 y un evento por ronda. [Evidencia](screenshots/fase-09/aislamiento.txt) |
 | ACID · Durabilidad mediante un escenario práctico | 01 y 10 | Cumplido para transacciones confirmadas en el volumen conservado. ACID-004 cerrado. SQL y API comparados tras reinicio, recreación e interrupción del servicio. [Evidencia](screenshots/fase-10/durabilidad.txt) |
-| Manejo adecuado de excepciones | 01 y 11 | Parcial. Hay respuestas de validación, acceso y fallback. Falta clasificar dependencias y probar fallos inyectados. EXC-001 a EXC-003. [Diagnóstico HTTP](excepciones.md) |
+| Manejo adecuado de excepciones | 01 y 11 | Cumplido en los escenarios evaluados. EXC-001 a EXC-003 cerrados. Clasificación, respuestas seguras, rollback y recuperación reproducidos. [Implementación y límites](excepciones.md) |
 | Observabilidad · Logs | 01 y 12 | Parcial. Consola y proxy con registros. Estructura segura y correlación pendientes. OBS-001. [Diagnóstico](observabilidad.md) |
 | Observabilidad · Métricas | 01 y 13 | No demostradas. Las estadísticas administrativas son datos de negocio. OBS-002. [Diagnóstico](observabilidad.md) |
 | Observabilidad · Trazas | 01 y 14 | No demostradas. Instrumentación y propagación pendientes. OBS-003. [Diagnóstico](observabilidad.md) |
@@ -21,7 +21,7 @@ Estado tras el bloque de fases 07 a 10. La [auditoría técnica de la Fase 01](a
 | Autenticación y sesiones | 00, 01 y 16 | Registro, inicio, cierre y recuperación comprobados en Auth Emulator. Modo real de SecureTask 2.0 pendiente de verificación. AUTH-001. [Auditoría](auditoria-tecnica.md#autenticación-y-autorización) |
 | Protección de recursos y roles USER y ADMIN | 00, 01 y 16 | CP11–CP14 aprobadas en emulador. Casos de fallo parcial de revocación pendientes. AUTH-002. [Auditoría](auditoria-tecnica.md#autenticación-y-autorización) |
 | Docker | 00, 01 y 17 | Arranque, salud y aislamiento emulados verificados. Ajustes de disponibilidad y mínimo privilegio pendientes. DOCKER-001 y DOCKER-003. [Auditoría](auditoria-tecnica.md#docker-e-infraestructura) |
-| Pruebas integrales | 01, 03–10 y 18 | Última regresión local con Vitest 77/77, Playwright 17/17 y CP15 aprobada. SOLID y ACID comprobados. Escenarios transversales posteriores y aislamiento de la ruta automática de CP15 pendientes. TEST-001 y TEST-002. [Pruebas](pruebas.md#fases-07-a-10--regresión-acid-y-solid) |
+| Pruebas integrales | 01, 03–11 y 18 | Última regresión local con Vitest 94/94, Playwright 18/18 y CP15 aprobada. SOLID, ACID y fallos operativos de Fase 11 comprobados. Escenarios transversales posteriores y aislamiento de la ruta automática de CP15 pendientes. TEST-001 y TEST-002. [Pruebas](pruebas.md#fase-11--manejo-integral-de-excepciones) |
 | Documentación reproducible | 00, 01 y 19 | Guía emulada comprobada y auditoría trazable disponible. Reproducción de la entrega final pendiente. |
 | Demostración funcional | 00, 01, 06, 18 y 20 | Flujo base verificado en emulador y recorrido SOLID de tres minutos documentado. La demostración integral queda pendiente de ensayo. [Recorrido SOLID](solid.md#recorrido-de-tres-minutos) |
 | Defensa de máximo 15 minutos | 20 | Pendiente de verificación. |

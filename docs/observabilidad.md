@@ -49,3 +49,30 @@ La muestra de la Fase 01 situó el entorno habitual alrededor de 0,2 GiB en conj
 - **13 · Métricas.** Medir una carga controlada y comparar deltas con el resultado del caso de tareas y los intentos de autenticación.
 - **14 · Trazas.** Capturar una solicitud con un span HTTP y spans de Auth y SQL relacionados. Probar estados de error y atributos depurados.
 - **15 · Integración.** Elegir una solicitud de demostración, localizar su log y su traza, y ubicar el cambio de métricas en la misma ventana. Verificar operación con perfil apagado y consumo durante la demo.
+
+## Propuesta integrada tras la Fase 11
+
+La siguiente sesión puede implementar las fases 12 a 15 de forma conjunta, con pruebas y evidencias independientes. La clasificación de excepciones ya provee categorías internas acotadas para distinguir indisponibilidad, restricción y aborto. El contrato público y las garantías de acceso y transacción son los mismos con el perfil de observabilidad encendido o apagado.
+
+### Arquitectura y recursos
+
+Pino serializa los logs de la API y añade contexto activo de OpenTelemetry. Un transporte OTLP para Pino lleva esos logs a un único Collector. El SDK envía trazas y métricas por OTLP HTTP al mismo Collector. Este enruta logs a Loki, trazas a Tempo y expone las métricas para scrape de Prometheus. Grafana consulta los tres repositorios. Usar el transporte directo de Pino permite operar con Docker Desktop sin montar el socket Docker ni los archivos de logs del anfitrión. La salida a consola queda disponible para diagnóstico local. [Configuración del Collector](https://opentelemetry.io/docs/collector/configuration/) · [OTLP en Loki](https://grafana.com/docs/loki/latest/send-data/otel/)
+
+| Servicio | Puerto propuesto en red interna | Persistencia prevista |
+| --- | --- | --- |
+| Collector contrib | 4318 OTLP HTTP y 9464 métricas de scrape | Operación en memoria con lotes y colas acotados para la demostración. Evaluar cola persistente si una prueba posterior la justifica. |
+| Loki monolítico | 3100 HTTP, incluida ingesta OTLP | Volumen dedicado de datos, retención corta. |
+| Prometheus | 9090 HTTP | Volumen TSDB dedicado, scrape de 15–30 s y retención corta. |
+| Tempo monolítico | 4317 OTLP gRPC y 3200 para consultas | Volumen local para WAL y bloques de trazas. |
+| Grafana | 3000 interno, publicación propuesta en `127.0.0.1:13000` | Volumen dedicado para estado local. Fuentes y dashboards provisionados desde archivos reproducibles. |
+
+Comprobar disponibilidad del puerto 13000 antes del despliegue. Mantener las redes y volúmenes de PostgreSQL y Firebase y agregar una red interna de telemetría desde un override Compose con perfil opcional. Como presupuesto inicial, reservar **1,2–2,5 GiB adicionales de RAM y 2–5 GiB de disco** basándose en la hipótesis de laboratorio de esta propuesta. Validar el presupuesto con `docker stats --no-stream` y ocupación con y sin carga. Una alternativa reducida entrega logs por stdout, métricas de Prometheus y trazas depuradas por Collector con exportación de diagnóstico. Esa alternativa sirve para verificar instrumentación en recursos limitados. El perfil completo permite demostrar persistencia y correlación en Grafana. [Configuración de Prometheus](https://prometheus.io/docs/prometheus/latest/configuration/configuration/) · [Configuración de Tempo](https://grafana.com/docs/tempo/latest/configuration/)
+
+### Instrumentación y taxonomía
+
+- **HTTP, Express y dependencias.** Revisar compatibilidad ESM y Node 24. Inicializar un SDK único antes de cargar Express, `pg` y los clientes HTTP. Elegir las instrumentaciones acotadas de HTTP, Express y PostgreSQL y exportadores OTLP para métricas y trazas. Medir llamadas Firebase mediante spans de cliente que reflejen la operación, incluso cuando el SDK use una biblioteca propia de transporte. Evitar duplicar spans SQL o de red. Normalizar rutas a plantillas y filtrar sentencias, parámetros, cuerpos, cookies, cabeceras y URL completas.
+- **Resultados de negocio.** Contar `committed` solo después de COMMIT, `rolled_back` después de ROLLBACK efectivo, `unknown` si el resultado queda incierto y `conflict` para 409. Medir cada intento lógico una sola vez. Registrar tanto la ruta administrativa como los fallos de autenticación por resultado de baja cardinalidad. Limitar atributos a servicio, entorno, operación, método, plantilla HTTP, estado y categoría de error.
+- **Correlación y privacidad.** Propagar el contexto W3C en los límites de confianza y validar los identificadores entrantes. Conservar `trace_id` y `span_id` como campos de log y contexto de traza. Los IDs de usuarios, tareas y solicitudes quedan fuera de las etiquetas métricas y de las etiquetas indexadas de Loki. Pino aplica una lista permitida con redacción antes de exportar y Collector filtra atributos no autorizados como segunda barrera.
+- **Dashboards y ensayos.** Crear paneles de tráfico, p50/p95, fallos por categoría HTTP y por dependencia, y resultados de transacciones. Preparar enlaces de Grafana Explore desde Loki a Tempo y revisar exemplars si son compatibles. Generar una carga sintética pequeña con éxito, 400, 409, rollback y 503. Comparar tasas y deltas con los casos y rastrear una solicitud hasta sus spans de DB o Firebase. Comprobar redacción, reinicio de receptores, comportamiento al perder Collector, perfil apagado y consumo con el mismo tráfico.
+
+Para la defensa, ejecutar un cambio de estado y un conflicto desde la pila sintética. Mostrar en el dashboard el cambio de contador y la latencia, localizar el log por su identificador de traza y abrir la traza asociada. Completar con el ensayo de rollback o pérdida temporal de PostgreSQL y mostrar que el resultado coincide con la evidencia ACID y HTTP de las fases anteriores. Las herramientas y el perfil corresponden a la sesión posterior.

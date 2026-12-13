@@ -1,8 +1,15 @@
 import pg from 'pg';
 import { createApp } from './app.js';
-import { initializeFirebase } from './firebase.js';
+import { firebaseAuthBoundary, initializeFirebase } from './firebase.js';
 import { migrate } from './migrate.js';
+import { readPostgres } from './postgres.js';
 import { TaskRepository } from './task-repository.js';
+
+// Una excepción fatal se informa sin mostrar su contenido y termina el proceso.
+process.on('uncaughtException', () => {
+  console.error('Fallo fatal del proceso de la API.');
+  process.exit(1);
+});
 
 const db = new pg.Pool({
   host: process.env.PGHOST,
@@ -16,8 +23,17 @@ const db = new pg.Pool({
 });
 db.on('error', () => console.error('Se interrumpió una conexión inactiva de PostgreSQL.'));
 
+async function closePool() {
+  try {
+    await db.end();
+  } catch {
+    console.error('No se pudo cerrar el pool de PostgreSQL.');
+    process.exitCode = 1;
+  }
+}
+
 async function start() {
-  const auth = initializeFirebase();
+  const auth = firebaseAuthBoundary(initializeFirebase(), process.env.FIREBASE_AUTH_EMULATOR_HOST);
   const origin = process.env.APP_ORIGIN;
   if (!origin || !/^https?:$/.test(new URL(origin).protocol) || new URL(origin).origin !== origin) {
     throw new Error('APP_ORIGIN debe ser un origen HTTP o HTTPS sin ruta.');
@@ -35,18 +51,18 @@ async function start() {
     tokenVerifier: auth,
     adminAccounts: auth,
     userLister: auth,
-    checkHealth: async () => { await db.query('SELECT 1'); },
+    checkHealth: async () => { await readPostgres(db, 'SELECT 1'); },
     origin,
     behindProxy: process.env.BEHIND_PROXY === 'true',
   });
   const server = app.listen(port, '0.0.0.0', () => console.log(`API SecureTask en el puerto ${port}.`));
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.once(signal, () => server.close(() => void db.end()));
+    process.once(signal, () => server.close(() => void closePool()));
   }
 }
 
 start().catch(async () => {
   console.error('No se pudo iniciar la API. Revisa Firebase, APP_ORIGIN y la conexión o migración de PostgreSQL.');
-  await db.end();
   process.exitCode = 1;
+  await closePool();
 });

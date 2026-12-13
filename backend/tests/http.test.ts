@@ -3,6 +3,8 @@ import { once } from 'node:events';
 import type { Server } from 'node:http';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, type AppDependencies } from '../src/app.js';
+import { firebaseAuthBoundary } from '../src/firebase.js';
+import { classifyPostgresError } from '../src/postgres.js';
 import { InMemoryTaskRepository } from './support/in-memory-task-repository.js';
 
 const taskCounts = { pending: 0, in_progress: 0, completed: 0, total: 0 };
@@ -188,4 +190,183 @@ it('rechaza un origen no permitido', async () => {
   expect(response.status).toBe(403);
   expect(response.headers.has('Access-Control-Allow-Origin')).toBe(false);
   expect(await response.json()).toMatchObject({ error: { code: 'ORIGIN_FORBIDDEN' } });
+});
+
+async function expectPublicError(response: Response, status: number, code: string) {
+  expect(response.status).toBe(status);
+  const error: unknown = await response.json();
+  expect(error).toEqual({ error: { code, message: expect.any(String) } });
+  console.info(`HTTP ${status} ${JSON.stringify(error)}`);
+  return error;
+}
+
+it('EXC-CP01 valida campos, versión, UUID, estados, prioridades y filtros ADMIN', async () => {
+  const request = await mount(dependencies());
+  const original = await request('/api/tasks', taskWrite('POST', 'fixture-owner', { title: 'Tarea de validación' }));
+  const path = createdTaskPath(original);
+  for (const response of [
+    await request('/api/tasks', taskWrite('POST', 'fixture-owner', {})),
+    await request('/api/tasks/id-inválido', { headers: session('fixture-owner') }),
+    await request(path, taskWrite('PATCH', 'fixture-owner', { title: 'Sin versión' })),
+    await request(path, taskWrite('PATCH', 'fixture-owner', { version: 1 })),
+    await request(path, taskWrite('PATCH', 'fixture-owner', { version: 0, status: 'pending' })),
+    await request(path, taskWrite('PATCH', 'fixture-owner', { version: 1, status: 'archived' })),
+    await request(path, taskWrite('PATCH', 'fixture-owner', { version: 1, priority: 'urgent' })),
+    await request('/api/admin/tasks?page=0', { headers: session('fixture-admin') }),
+    await request('/api/admin/tasks?status=archived', { headers: session('fixture-admin') }),
+  ]) {
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: 'INVALID_INPUT', fields: expect.any(Array) } });
+  }
+  const response = await request(path, taskWrite('PATCH', 'fixture-owner', { version: 1, status: 'archived' }));
+  console.info(`HTTP ${response.status} ${JSON.stringify(await response.json())}`);
+});
+
+it('EXC-CP02 rechaza JSON malformado, límite y codificación sin copiar el cuerpo', async () => {
+  const request = await mount(dependencies());
+  const headers = { ...session('fixture-owner'), 'Content-Type': 'application/json' };
+  for (const response of [
+    await request('/api/tasks', { method: 'POST', headers, body: '{"title":"MARCADOR-PRIVADO"' }),
+    await request('/api/tasks', { method: 'POST', headers, body: JSON.stringify({ title: 'x'.repeat(17000) }) }),
+    await request('/api/tasks', { method: 'POST', headers: { ...headers, 'Content-Encoding': 'fixture' }, body: '{}' }),
+  ]) {
+    await expectPublicError(response, 400, 'INVALID_BODY');
+  }
+});
+
+it('EXC-CP03 rechaza credencial ausente o encabezado malformado antes de consultar Firebase', async () => {
+  const verifyIdToken = vi.fn();
+  const request = await mount(dependencies({ tokenVerifier: { verifyIdToken } }));
+  for (const headers of [undefined, { Authorization: 'Basic fixture' }, { Authorization: 'Bearer a,b' }]) {
+    const response = await request('/api/tasks', { headers });
+    expect(response.headers.get('WWW-Authenticate')).toBe('Bearer');
+    await expectPublicError(response, 401, 'UNAUTHENTICATED');
+  }
+  expect(verifyIdToken).not.toHaveBeenCalled();
+});
+
+it('EXC-CP04 separa token inválido, expirado, revocado y usuario deshabilitado', async () => {
+  const verifyIdToken = vi.fn(async (code: string) => { throw { code, message: 'Detalle interno' }; });
+  const request = await mount(dependencies({ tokenVerifier: { verifyIdToken } }));
+  for (const code of ['auth/invalid-id-token', 'auth/id-token-expired', 'auth/id-token-revoked', 'auth/user-disabled']) {
+    const response = await request('/api/tasks', { headers: session(code) });
+    expect(response.headers.get('WWW-Authenticate')).toBe('Bearer');
+    await expectPublicError(response, 401, 'UNAUTHENTICATED');
+  }
+  expect(verifyIdToken).toHaveBeenCalledTimes(4);
+  expect(verifyIdToken).toHaveBeenNthCalledWith(1, 'auth/invalid-id-token', true);
+});
+
+it('EXC-CP05 conserva HTTP 403 para USER y rechaza una cuenta desaparecida al comprobar ADMIN', async () => {
+  const getUser = vi.fn(async () => { throw { code: 'auth/user-not-found' }; });
+  const request = await mount(dependencies({ adminAccounts: { getUser } }));
+  await expectPublicError(await request('/api/admin/stats', { headers: session('fixture-owner') }), 403, 'FORBIDDEN');
+  await expectPublicError(await request('/api/admin/stats', { headers: session('fixture-admin') }), 401, 'UNAUTHENTICATED');
+  expect(getUser).toHaveBeenCalledTimes(1);
+});
+
+it('EXC-CP06/07 oculta por igual ausencia y propiedad ajena, incluso en el historial', async () => {
+  const request = await mount(dependencies());
+  const path = createdTaskPath(await request('/api/tasks', taskWrite('POST', 'fixture-owner', { title: 'Tarea privada' })));
+  const missing = '/api/tasks/4b3bb52d-5e2c-42bf-89bb-a4b234432e32';
+  const other = session('fixture-other');
+  const results: unknown[] = [];
+  for (const route of [missing, path]) {
+    results.push(await expectPublicError(await request(route, { headers: other }), 404, 'NOT_FOUND'));
+    results.push(await expectPublicError(await request(route + '/history', { headers: other }), 404, 'NOT_FOUND'));
+    results.push(await expectPublicError(await request(route, taskWrite('PATCH', 'fixture-other', {
+      title: 'Otro título', version: 500,
+    })), 404, 'NOT_FOUND'));
+  }
+  expect(results.every(result => JSON.stringify(result) === JSON.stringify(results[0]))).toBe(true);
+});
+
+it('EXC-CP08 devuelve 409 únicamente a la versión obsoleta de una tarea propia', async () => {
+  const request = await mount(dependencies());
+  const owner = 'fixture-owner';
+  const path = createdTaskPath(await request('/api/tasks', taskWrite('POST', owner, { title: 'Tarea original' })));
+  expect((await request(path, taskWrite('PATCH', owner, { version: 1, status: 'completed' }))).status).toBe(200);
+  const headers = session(owner);
+  const before = await (await request(path + '/history', { headers })).json();
+  await expectPublicError(await request(path, taskWrite('PATCH', owner, { version: 1, title: 'Obsoleto' })),
+    409, 'TASK_VERSION_CONFLICT');
+  expect(await (await request(path, { headers })).json()).toMatchObject({ data: { title: 'Tarea original', version: 2 } });
+  expect(await (await request(path + '/history', { headers })).json()).toEqual(before);
+});
+
+it('EXC-CP09/15/16 protege detalles de excepciones y recoge rechazos asíncronos en HTTP', async () => {
+  const marker = 'MARCADOR-PRIVADO-DE-PRUEBA';
+  const tasks = new InMemoryTaskRepository();
+  vi.spyOn(tasks, 'list').mockRejectedValue(new Error(marker));
+  const diagnostics = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const request = await mount(dependencies({
+      tasks, adminTasks: { listSystem: async () => { throw new TypeError(marker); } },
+      userLister: { listUsers: async () => { throw { code: 'auth/internal-error', message: marker }; } },
+    }));
+    for (const path of ['/api/tasks', '/api/admin/tasks', '/api/admin/users']) {
+      const result = await expectPublicError(await request(path, { headers: session('fixture-admin') }), 500, 'INTERNAL_ERROR');
+      expect(JSON.stringify(result)).not.toContain(marker);
+    }
+    const unknown = await request('/api/tasks', taskWrite('POST', 'fixture-owner', { title: 'Tarea', [marker]: 'valor' }));
+    expect(unknown.status).toBe(400);
+    expect(await unknown.text()).not.toContain(marker);
+    expect(diagnostics).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(diagnostics.mock.calls)).not.toContain(marker);
+  } finally {
+    diagnostics.mockRestore();
+  }
+});
+
+it('EXC-CP10 traduce conexión rechazada y mantiene HTTP 500 para configuración y COMMIT incierto', async () => {
+  let failure: unknown;
+  const request = await mount(dependencies({ checkHealth: async () => { throw failure; } }));
+  const connectivity = Object.assign(new Error('Dirección privada'), { code: 'ECONNREFUSED' });
+  for (const code of ['08006', '57P03', '53300', 'ENOTFOUND']) {
+    failure = classifyPostgresError({ code, description: 'Dato privado' }, 'safe');
+    await expectPublicError(await request('/api/health'), 503, 'DEPENDENCY_UNAVAILABLE');
+  }
+  failure = classifyPostgresError(connectivity, 'safe');
+  expect(failure).toHaveProperty('cause', connectivity);
+  await expectPublicError(await request('/api/health'), 503, 'DEPENDENCY_UNAVAILABLE');
+  for (const [code, phase] of [
+    ['28P01', 'safe'], ['08004', 'safe'], ['40001', 'safe'], ['40P01', 'safe'], ['08007', 'safe'], ['ECONNRESET', 'uncertain'],
+  ] as const) {
+    failure = classifyPostgresError({ code }, phase);
+    await expectPublicError(await request('/api/health'), 500, 'INTERNAL_ERROR');
+  }
+});
+
+it('EXC-CP11 separa transporte de Firebase de credenciales y configuración', async () => {
+  let failure: unknown = { code: 'app/network-error', cause: { code: 'ECONNREFUSED' } };
+  const getUser = vi.fn(async () => { throw failure; });
+  const firebase = firebaseAuthBoundary({
+    async verifyIdToken(token) {
+      if (token === 'fixture-owner') throw failure;
+      return { uid: 'fixture-admin', admin: true, firebase: { sign_in_provider: 'password' } };
+    },
+    getUser,
+    async listUsers() { throw failure; },
+  });
+  const request = await mount(dependencies({ tokenVerifier: firebase, adminAccounts: firebase, userLister: firebase }));
+  await expectPublicError(await request('/api/tasks', { headers: session('fixture-owner') }), 503, 'DEPENDENCY_UNAVAILABLE');
+  await expectPublicError(await request('/api/admin/users', { headers: session('fixture-admin') }), 503, 'DEPENDENCY_UNAVAILABLE');
+  failure = { code: 'app/network-timeout' };
+  await expectPublicError(await request('/api/admin/stats', { headers: session('fixture-admin') }), 503, 'DEPENDENCY_UNAVAILABLE');
+  for (const error of [{ code: 'auth/internal-error' }, { code: 'auth/invalid-credential' }, { code: 'app/network-error', cause: { code: 'ENOTFOUND' } }]) {
+    failure = error;
+    await expectPublicError(await request('/api/tasks', { headers: session('fixture-owner') }), 500, 'INTERNAL_ERROR');
+  }
+  await expect(firebaseAuthBoundary({
+    ...firebase, getUser: async () => { throw failure; },
+  }, 'firebase:9299').getUser('fixture-admin')).rejects.toMatchObject({
+    dependency: 'firebase', reason: 'unavailable', cause: failure,
+  });
+});
+
+it('EXC-CP01 conserva el cursor inválido como un error corregible del listado', async () => {
+  const request = await mount(dependencies({
+    userLister: { listUsers: async () => { throw { code: 'auth/invalid-page-token', message: 'Cursor rechazado' }; } },
+  }));
+  await expectPublicError(await request('/api/admin/users?cursor=fixture', { headers: session('fixture-admin') }), 400, 'INVALID_CURSOR');
 });

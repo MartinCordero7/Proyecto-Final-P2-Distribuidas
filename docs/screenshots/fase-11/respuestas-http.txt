@@ -1,0 +1,34 @@
+Fase 11 · Respuestas públicas capturadas con Express y datos sintéticos.
+HTTP 401 incluyó WWW-Authenticate: Bearer. Los HTTP 404 ajenos y ausentes fueron idénticos.
+Las aserciones comprobaron ausencia de marcadores internos tanto en la respuesta como en el diagnóstico emitido.
+
+HTTP 400 {"error":{"code":"INVALID_INPUT","message":"Revisa los campos enviados.","fields":[{"field":"status","message":"Selecciona un estado válido."}]}}
+HTTP 400 {"error":{"code":"INVALID_BODY","message":"El cuerpo JSON es inválido o supera el límite."}}
+HTTP 401 {"error":{"code":"UNAUTHENTICATED","message":"Inicia sesión para continuar."}}
+HTTP 403 {"error":{"code":"FORBIDDEN","message":"Esta operación requiere el rol ADMIN."}}
+HTTP 404 {"error":{"code":"NOT_FOUND","message":"No se encontró el recurso."}}
+HTTP 409 {"error":{"code":"TASK_VERSION_CONFLICT","message":"La tarea fue modificada por otra operación. Carga la versión actual."}}
+HTTP 500 {"error":{"code":"INTERNAL_ERROR","message":"No se pudo completar la operación."}}
+HTTP 503 {"error":{"code":"DEPENDENCY_UNAVAILABLE","message":"El servicio no está disponible temporalmente. Vuelve a intentarlo."}}
+HTTP 400 {"error":{"code":"INVALID_CURSOR","message":"El cursor de usuarios no es válido."}}
+
+Casos de prueba registrados:
+✓ backend/tests/migrate-errors.test.ts > EXC-CP13 conserva el fallo original de migración si también falla el rollback 12ms
+✓ frontend/tests/api-response.test.ts > EXC-CP17 presenta 503 de forma comprensible aunque la respuesta no tenga JSON 53ms
+✓ frontend/tests/api-response.test.ts > EXC-CP17 diferencia éxito vacío, éxito con datos y formato inesperado 6ms
+✓ frontend/tests/api-response.test.ts > EXC-CP17 conserva HTTP 401 aunque falle la limpieza de sesión 5ms
+✓ frontend/tests/api-response.test.ts > EXC-CP17 preserva mensajes de validación y conflicto y evita textos internos en HTTP 500 4ms
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > EXC-CP12 trata una restricción interna de historial como HTTP 500 y revierte la edición 34ms
+✓ backend/tests/http.test.ts > EXC-CP01 valida campos, versión, UUID, estados, prioridades y filtros ADMIN 48ms
+✓ backend/tests/http.test.ts > EXC-CP02 rechaza JSON malformado, límite y codificación sin copiar el cuerpo 14ms
+✓ backend/tests/http.test.ts > EXC-CP03 rechaza credencial ausente o encabezado malformado antes de consultar Firebase 12ms
+✓ backend/tests/http.test.ts > EXC-CP04 separa token inválido, expirado, revocado y usuario deshabilitado 17ms
+✓ backend/tests/http.test.ts > EXC-CP05 conserva HTTP 403 para USER y rechaza una cuenta desaparecida al comprobar ADMIN 13ms
+✓ backend/tests/http.test.ts > EXC-CP06/07 oculta por igual ausencia y propiedad ajena, incluso en el historial 29ms
+✓ backend/tests/http.test.ts > EXC-CP08 devuelve 409 únicamente a la versión obsoleta de una tarea propia 23ms
+✓ backend/tests/http.test.ts > EXC-CP09/15/16 protege detalles de excepciones y recoge rechazos asíncronos en HTTP 21ms
+✓ backend/tests/http.test.ts > EXC-CP10 traduce conexión rechazada y mantiene HTTP 500 para configuración y COMMIT incierto 26ms
+✓ backend/tests/http.test.ts > EXC-CP11 separa transporte de Firebase de credenciales y configuración 19ms
+✓ backend/tests/http.test.ts > EXC-CP01 conserva el cursor inválido como un error corregible del listado 8ms
+EXC-CP13: el fallo del INSERT preservó la excepción PostgreSQL, la fila y el historial.
+EXC-CP12 PostgreSQL CHECK interno → HTTP 500 {"error":{"code":"INTERNAL_ERROR","message":"No se pudo completar la operación."}} · datos y versión intactos.

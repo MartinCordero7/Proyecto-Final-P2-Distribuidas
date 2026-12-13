@@ -1,9 +1,12 @@
 import { readFile, readdir } from 'node:fs/promises';
-import type { Pool } from 'pg';
+import type { PoolClient } from 'pg';
 
-export async function migrate(db: Pool, directory = new URL('../../migrations/', import.meta.url)) {
+type MigrationPool = { connect(): Promise<Pick<PoolClient, 'query' | 'release'>> };
+
+export async function migrate(db: MigrationPool, directory = new URL('../../migrations/', import.meta.url)) {
   const files = (await readdir(directory)).filter((name) => /^\d+_[a-z_]+\.sql$/.test(name)).sort();
   const client = await db.connect();
+  let discard = false;
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock($1)', [371605]);
@@ -17,9 +20,14 @@ export async function migrate(db: Pool, directory = new URL('../../migrations/',
     }
     await client.query('COMMIT');
   } catch (error) {
-    await client.query('ROLLBACK');
+    // Conserva el error de migración incluso si la conexión falla durante el rollback.
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      discard = true;
+    }
     throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }

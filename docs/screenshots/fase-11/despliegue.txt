@@ -1,0 +1,15 @@
+Proyecto securetask-p2-emulator. Solo se reconstruyeron backend y frontend.
+/securetask-p2-emulator-backend-1 sha256:28e74d837b5af6b335c85b58652ce7a034c629e5d46e6948f8b73e486cbc3ec6
+/securetask-p2-emulator-frontend-1 sha256:14c0e6ea64748c676e225ee34b764adfded95950b23ab8e96afb857c8ea87d1d
+backend running healthy
+firebase running healthy 127.0.0.1:9199->9199/tcp, 127.0.0.1:4001->4000/tcp
+frontend running healthy 127.0.0.1:18084->8080/tcp
+postgres running healthy 5432/tcp
+GET http://localhost:18084/ → HTTP 200
+GET http://localhost:18084/api/health → HTTP 200 {"data":{"status":"ok"}}
+Tareas y eventos conservados (recuento y huellas): antes=3:25c027f5204c7ca067514f24e287ca3a:0:d41d8cd98f00b204e9800998ecf8427e. Después=3:25c027f5204c7ca067514f24e287ca3a:0:d41d8cd98f00b204e9800998ecf8427e.
+Comparación incluye todos los campos de tasks y task_history, versiones y fechas.
+Backend idéntico a la compilación verificada. Cliente HTTP actualizado en los assets.
+Contenedores, arranques, montajes y redes de PostgreSQL y Firebase conservados.
+Contenedores originales con estado, arranques, imágenes y montajes invariantes: 7.
+Pila desechable retirada. Su etiqueta quedó sin contenedores, volúmenes ni redes.

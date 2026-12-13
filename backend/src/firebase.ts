@@ -1,6 +1,39 @@
 import { readFileSync } from 'node:fs';
 import { cert, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import type { AdminAccountReader, TokenVerifier, UserLister } from './auth-contract.js';
+import { DependencyFailure, errorCause, errorCode, isTransientNetworkCode } from './dependency-failure.js';
+
+type ApiAuth = TokenVerifier & AdminAccountReader & UserLister;
+
+// La traducción se limita a señales de transporte o respuestas explícitas del proveedor.
+// Los códigos de token, cursor, permisos y configuración conservan su significado original.
+export function firebaseAuthBoundary(auth: ApiAuth, emulatorHost?: string): ApiAuth {
+  // Compose retira el nombre del emulador de su DNS durante una parada.
+  const composeEmulator = /^firebase:[0-9]+$/.test(emulatorHost ?? '');
+  return {
+    verifyIdToken: (token, checkRevoked) => callFirebase(() => auth.verifyIdToken(token, checkRevoked), composeEmulator),
+    getUser: uid => callFirebase(() => auth.getUser(uid), composeEmulator),
+    listUsers: (limit, cursor) => callFirebase(() => auth.listUsers(limit, cursor), composeEmulator),
+  };
+}
+
+async function callFirebase<T>(operation: () => Promise<T>, composeEmulator: boolean): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    const code = errorCode(error);
+    const networkCode = errorCode(errorCause(error));
+    const response = error && typeof error === 'object' && 'httpResponse' in error ? error.httpResponse : undefined;
+    const status = response && typeof response === 'object' && 'status' in response ? response.status : undefined;
+    if (code === 'app/network-timeout' ||
+        (code === 'app/network-error' && (isTransientNetworkCode(networkCode) || (composeEmulator && networkCode === 'ENOTFOUND'))) ||
+        (code === 'auth/internal-error' && (status === 502 || status === 503 || status === 504))) {
+      throw new DependencyFailure('firebase', 'unavailable', error);
+    }
+    throw error;
+  }
+}
 
 export function readFirebaseConfig(env: NodeJS.ProcessEnv = process.env) {
   const mode = env.AUTH_MODE;
