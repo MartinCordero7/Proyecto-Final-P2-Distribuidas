@@ -10,7 +10,7 @@ const candidates = new Set(execFileSync('git', ['ls-files', '-z', ...selection],
 
 const sensitivePath = /(^|\/)(?:\.env(?!\.example$)(?:\.|$)|(?:secrets|tokens|auth_export|firebase-export[^/]*)\/|(?:service[-_]?account[^/]*|tokens?|firebase-export-metadata)\.json$)|(?:firebase-adminsdk|credentials)[^/]*\.json$|\.(?:pem|key|p12|pfx|p8|jks|token)$/i;
 const imagePath = /\.(?:png|jpe?g)$/i;
-const observabilityStorage = /(?:^|\/)(?:grafana\.db(?:-\w+)?|(?:grafana|loki|prometheus|tempo)_data\/)|\.(?:sqlite3?|pgdump)$/i;
+const localStoragePath = /(?:^|\/)(?:grafana\.db(?:-\w+)?|(?:pg(?:_demo)?|grafana|loki|prometheus|tempo)_data\/)|\.(?:sqlite3?|pgdump(?:\.enc)?|key\.dpapi)$/i;
 const sensitiveContents = [
   ['clave privada PEM', /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/],
   ['cuenta de servicio', /"private_key"\s*:\s*"-----BEGIN/],
@@ -20,12 +20,13 @@ const sensitiveContents = [
   ['secreto OAuth de Google', /\bGOCSPX-[A-Za-z0-9_-]{20,}\b/],
   ['credenciales en una URL de PostgreSQL', /\bpostgres(?:ql)?:\/\/[^\s:@/]+:[^\s@/]+@/i],
   ['contraseña Grafana literal', /^[ \t]*(?:GF_SECURITY_ADMIN_PASSWORD|GRAFANA_ADMIN_PASSWORD)[ \t]*[:=][ \t]*["']?[A-Za-z0-9][A-Za-z0-9_!@%+./=-]*["']?[ \t]*\r?$/m],
+  ['credencial PostgreSQL literal', /^[ \t]*(?:PGPASSWORD|POSTGRES_PASSWORD|POSTGRES_APP_PASSWORD|POSTGRES_MIGRATION_PASSWORD|EMULATOR_POSTGRES_PASSWORD)[ \t]*[:=][ \t]*["']?(?![ \t"'\r\n#$])\S.+$/m],
 ];
 const failures = [];
 
 for (const file of candidates) {
   if (!staged && !existsSync(file)) continue;
-  if (sensitivePath.test(file) || observabilityStorage.test(file)) failures.push(`${file}: ruta de archivo sensible`);
+  if (sensitivePath.test(file) || localStoragePath.test(file)) failures.push(`${file}: ruta de archivo sensible`);
   if (imagePath.test(file)) continue;
   const contents = staged
     ? execFileSync('git', ['show', `:${file}`], { encoding: 'utf8' })

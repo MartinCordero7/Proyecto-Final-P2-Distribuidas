@@ -33,7 +33,8 @@ function inspect(service, volume) {
 }
 
 function sql(command, taskId) {
-  return docker([...flags, 'exec', '-T', 'postgres', 'psql', '-XAt', '-U', 'securetask_demo',
+  const user = envValue(credentials, 'POSTGRES_MIGRATION_PASSWORD') ? 'securetask_migrator' : 'securetask_demo';
+  return docker([...flags, 'exec', '-T', 'postgres', 'psql', '-XAt', '-U', user,
     '-d', 'securetask_lsp_test', '-v', 'ON_ERROR_STOP=1', '-v', 'task_id=' + taskId], command);
 }
 

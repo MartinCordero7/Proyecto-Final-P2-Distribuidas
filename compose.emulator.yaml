@@ -19,17 +19,27 @@ services:
       FIREBASE_PROJECT_ID: demo-securetask
       FIREBASE_AUTH_EMULATOR_HOST: firebase:${FIREBASE_AUTH_PORT:-9199}
       PGHOST: postgres
-      PGDATABASE: securetask_demo
-      PGUSER: securetask_demo
-      PGPASSWORD: ${EMULATOR_POSTGRES_PASSWORD:?Define EMULATOR_POSTGRES_PASSWORD en .env}
+      PGDATABASE: ${EMULATOR_POSTGRES_DB:-securetask_demo}
+      PGUSER: securetask_app
+      PGPASSWORD: ${POSTGRES_APP_PASSWORD:-}
     volumes: !reset []
     depends_on:
       firebase:
         condition: service_healthy
 
+  db-bootstrap:
+    environment:
+      PGDATABASE: ${EMULATOR_POSTGRES_DB:-securetask_demo}
+      PGUSER: securetask_demo
+      PGPASSWORD: ${EMULATOR_POSTGRES_PASSWORD:?Define EMULATOR_POSTGRES_PASSWORD en .env}
+
+  db-migrate:
+    environment:
+      PGDATABASE: ${EMULATOR_POSTGRES_DB:-securetask_demo}
+
   postgres:
     environment: !override
-      POSTGRES_DB: securetask_demo
+      POSTGRES_DB: ${EMULATOR_POSTGRES_DB:-securetask_demo}
       POSTGRES_USER: securetask_demo
       POSTGRES_PASSWORD: ${EMULATOR_POSTGRES_PASSWORD:?Define EMULATOR_POSTGRES_PASSWORD en .env}
     volumes: !override

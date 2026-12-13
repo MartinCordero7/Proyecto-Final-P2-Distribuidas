@@ -1,7 +1,13 @@
-import type { Auth } from 'firebase-admin/auth';
+import type { UserRecord } from 'firebase-admin/auth';
 
 type AdminAction = 'grant' | 'revoke';
-type RoleAdmin = Pick<Auth, 'getUser' | 'getUserByEmail' | 'setCustomUserClaims' | 'revokeRefreshTokens'>;
+type RoleAccount = Pick<UserRecord, 'uid' | 'customClaims'>;
+type RoleAdmin = {
+  getUser(uid: string): Promise<RoleAccount>;
+  getUserByEmail(email: string): Promise<RoleAccount>;
+  setCustomUserClaims(uid: string, claims: Record<string, unknown>): Promise<void>;
+  revokeRefreshTokens(uid: string): Promise<void>;
+};
 
 export async function changeAdminRole(auth: RoleAdmin, action: AdminAction, identifier: string) {
   let account;
@@ -13,5 +19,12 @@ export async function changeAdminRole(auth: RoleAdmin, action: AdminAction, iden
   if (action === 'grant') claims.admin = true;
   else delete claims.admin;
   await auth.setCustomUserClaims(account.uid, claims);
-  if (action === 'revoke') await auth.revokeRefreshTokens(account.uid);
+  if (action === 'grant') return 'granted';
+  try {
+    await auth.revokeRefreshTokens(account.uid);
+    return 'revoked';
+  } catch {
+    // El guard consulta el claim vigente. Repetir revoke vuelve a pedir el cierre de sesiones.
+    return 'claim_removed_pending_revocation';
+  }
 }

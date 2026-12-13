@@ -1,0 +1,22 @@
+Ensayo en securetask-p2-acid-validation, base securetask_lsp_test publicada sólo en loopback.
+Antes: securetask_demo | superusuario=true | createdb=true | createrole=true.
+Después: securetask_demo conserva bootstrap; securetask_migrator y securetask_app carecen de privilegios administrativos y membresías.
+PostgreSQL confirmó propiedad del esquema public, tasks, task_history y schema_migrations para el migrador.
+securetask_app: SELECT/INSERT/UPDATE/DELETE en tasks; SELECT/INSERT en task_history. Sin UPDATE/DELETE/TRUNCATE directos en el historial, DDL, derecho de conceder, TEMP ni acceso a postgres.
+PRIV-CP10 confirmó CRUD, evento y eliminación en cascada. PRIV-CP11 conservó el registro con el usuario migrador. PRIV-CP12 y PRIV-CP14 devolvieron 42501.
+PRIV-CP02 SQLSTATE 42501
+PRIV-CP03 SQLSTATE 42501
+PRIV-CP04 SQLSTATE 42501
+PRIV-CP05 SQLSTATE 42501
+PRIV-CP06 SQLSTATE 42501
+PRIV-CP07 SQLSTATE 42501
+PRIV-CP08 SQLSTATE 42501
+PRIV-CP09 UPDATE SQLSTATE 42501
+PRIV-CP09 DELETE SQLSTATE 42501
+PRIV-CP09 TRUNCATE SQLSTATE 42501
+PRIV-CP13 SQLSTATE 42501
+ ✓ backend/tests/postgres-privileges.test.ts > PostgreSQL desechable · mínimo privilegio > PRIV-CP01 confirma atributos, membresía, esquema y propiedad 10ms
+ ✓ backend/tests/postgres-privileges.test.ts > PostgreSQL desechable · mínimo privilegio > PRIV-CP10 permite CRUD, historial y cascada con la cuenta de aplicación 24ms
+ ✓ backend/tests/postgres-privileges.test.ts > PostgreSQL desechable · mínimo privilegio > PRIV-CP11 aplica el migrador con su propio usuario y conserva el registro 21ms
+ ✓ backend/tests/postgres-privileges.test.ts > PostgreSQL desechable · mínimo privilegio > PRIV-CP12 rechaza el migrador con la cuenta de aplicación 5ms
+ ✓ backend/tests/postgres-privileges.test.ts > PostgreSQL desechable · mínimo privilegio > PRIV-CP14 rechaza la conexión a la base administrativa 12ms

@@ -19,7 +19,7 @@ export async function emulatorAuth(api: APIRequestContext, action: 'signUp' | 's
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
-export async function changeRole(action: 'grant' | 'revoke', uid: string) {
+export function emulatorAdmin() {
   const emulator = new URL(emulatorUrl);
   if (emulator.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(emulator.hostname)) {
     throw new Error('Las pruebas de rol requieren Firebase Auth Emulator local.');
@@ -28,7 +28,11 @@ export async function changeRole(action: 'grant' | 'revoke', uid: string) {
   const name = 'securetask-e2e';
   const app = getApps().find((instance) => instance.name === name) ??
     initializeApp({ projectId: 'demo-securetask' }, name);
-  await changeAdminRole(getAuth(app), action, `uid:${uid}`);
+  return getAuth(app);
+}
+
+export async function changeRole(action: 'grant' | 'revoke', uid: string) {
+  expect(await changeAdminRole(emulatorAdmin(), action, `uid:${uid}`)).toBe(action === 'grant' ? 'granted' : 'revoked');
 }
 
 export async function login(page: Page, email: string, password: string) {

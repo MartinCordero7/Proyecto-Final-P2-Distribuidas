@@ -48,8 +48,9 @@ export function readFirebaseConfig(env: NodeJS.ProcessEnv = process.env) {
   if (!projectId || !/^[a-z][a-z0-9-]{4,29}$/.test(projectId)) {
     throw new Error('Configura un FIREBASE_PROJECT_ID válido.');
   }
+  const localEmulator = /^(?:firebase|localhost|127\.0\.0\.1):([1-9][0-9]{0,4})$/.exec(emulator ?? '');
   if (mode === 'emulator' && projectId.startsWith('demo-') && emulator &&
-      /^[a-z0-9.-]+:[0-9]+$/i.test(emulator) && !credentials) {
+      localEmulator && Number(localEmulator[1]) <= 65535 && !credentials) {
     return { mode, projectId } as const;
   }
   if (mode === 'real' && !projectId.startsWith('demo-') && emulator === undefined && credentials) {

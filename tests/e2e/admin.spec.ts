@@ -49,7 +49,10 @@ test('CP13 ADMIN puede consultar el panel y pierde el acceso al retirar el rol',
     const retired = await request.get('/api/admin/stats', { headers });
     expect([401, 403]).toContain(retired.status());
     const fresh = await emulatorAuth(request, 'signInWithPassword', email, password);
-    expect((await request.get('/api/admin/stats', { headers: bearer(fresh.idToken) })).status()).toBe(403);
+    const freshAccess = await request.get('/api/admin/stats', { headers: bearer(fresh.idToken) });
+    expect(freshAccess.status()).toBe(403);
+    console.info('AUTH-CP13 acceso previo HTTP 200; token anterior HTTP ' + retired.status() +
+      '; nueva sesión sin claim ADMIN HTTP ' + freshAccess.status() + '.');
   } finally {
     await changeRole('revoke', account.localId);
   }

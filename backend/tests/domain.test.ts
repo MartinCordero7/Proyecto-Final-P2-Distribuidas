@@ -20,6 +20,17 @@ describe('validación de tareas', () => {
 });
 
 describe('roles y entorno', () => {
+  it('AUTH-CP16 limita el host del emulador y distingue el modo real', () => {
+    const demo = { AUTH_MODE: 'emulator', FIREBASE_PROJECT_ID: 'demo-securetask' };
+    for (const host of ['external.example:9199', 'firebase:0', 'firebase:65536']) {
+      expect(() => readFirebaseConfig({ ...demo, FIREBASE_AUTH_EMULATOR_HOST: host })).toThrow();
+    }
+    expect(readFirebaseConfig({ ...demo, FIREBASE_AUTH_EMULATOR_HOST: 'firebase:9299' })).toMatchObject({ mode: 'emulator' });
+    const real = { AUTH_MODE: 'real', FIREBASE_PROJECT_ID: 'securetask-123', GOOGLE_APPLICATION_CREDENTIALS: '/fixture' };
+    expect(readFirebaseConfig(real)).toEqual({ mode: 'real', projectId: 'securetask-123', credentials: '/fixture' });
+    expect(() => readFirebaseConfig({ ...real, FIREBASE_AUTH_EMULATOR_HOST: 'firebase:9299' })).toThrow();
+  });
+
   it('otorga ADMIN únicamente al booleano verdadero', () => {
     expect(roleFor(true)).toBe('ADMIN');
     for (const value of [undefined, false, 'true', 1, { role: 'ADMIN' }]) {

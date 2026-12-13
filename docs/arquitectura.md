@@ -33,7 +33,7 @@ Desde la Fase 05, las rutas personales se registran en el mismo router con capac
 
 En la Fase 06, `server.ts` crea `pg.Pool`, inicializa Firebase Admin y migra la base antes de escuchar. Luego construye `TaskRepository` y la función SQL de salud con ese pool. El mismo SDK satisface los contratos propios de verificación, consulta y listado. `createApp` recibe las capacidades mediante `AppDependencies` y las distribuye a los routers y guardias. Al terminar, `server.ts` cierra Express y el pool. [Diagrama editable de composición y dependencias](screenshots/fase-06/composicion-backend.drawio) · [Arranque](../backend/src/server.ts) · [Contratos](../backend/src/app.ts#L12)
 
-El chequeo HTTP de Docker sigue alcanzando `/api/health`. El adaptador inyectado ejecuta `SELECT 1` para comprobar PostgreSQL. El emulador de Firebase tiene su propio healthcheck. [Comprobación HTTP](../backend/src/app.ts#L44) · [Compose emulado](../compose.emulator.yaml#L50)
+En la Fase 17, Docker ejecuta `db-bootstrap` y `db-migrate` antes de Express. `server.ts` sigue siendo el punto de composición, usando solo `securetask_app`. La salud SQL y la vida del emulador se comprueban por separado. [Infraestructura y roles](infraestructura.md) · [Flujo de autenticación](autenticacion.md)
 
 ## Fronteras de errores
 

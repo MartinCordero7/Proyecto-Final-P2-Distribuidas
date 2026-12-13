@@ -8,8 +8,13 @@ async function run() {
     process.exitCode = 2;
     return;
   }
-  await changeAdminRole(initializeFirebase(), action, identifier);
-  console.log(action === 'grant' ? 'Rol ADMIN asignado.' : 'Rol ADMIN retirado.');
+  const result = await changeAdminRole(initializeFirebase(), action, identifier);
+  if (result === 'claim_removed_pending_revocation') {
+    console.error('Rol ADMIN retirado. Revocación de sesiones sin confirmar. Repite el comando revoke.');
+    process.exitCode = 3;
+    return;
+  }
+  console.log(result === 'granted' ? 'Rol ADMIN asignado.' : 'Rol ADMIN retirado. Revocación solicitada a Firebase.');
 }
 
 run().catch(() => {

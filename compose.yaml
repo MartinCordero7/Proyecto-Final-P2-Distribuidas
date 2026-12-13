@@ -24,6 +24,7 @@ services:
       retries: 6
 
   backend:
+    image: "${COMPOSE_PROJECT_NAME}-backend"
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -37,8 +38,8 @@ services:
       GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-service-account.json
       PGHOST: postgres
       PGDATABASE: ${POSTGRES_DB:-securetask}
-      PGUSER: ${POSTGRES_USER:-securetask}
-      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      PGUSER: securetask_app
+      PGPASSWORD: ${POSTGRES_APP_PASSWORD:-}
     volumes:
       - type: bind
         source: ${FIREBASE_SERVICE_ACCOUNT_FILE:-./secrets/service-account.json}
@@ -47,14 +48,52 @@ services:
         bind:
           create_host_path: false
     depends_on:
-      postgres:
-        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
     networks: [app, database]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
       interval: 8s
       timeout: 4s
       retries: 8
+
+  db-bootstrap:
+    image: postgres:17.12-bookworm
+    entrypoint: ["/bin/sh", "/securetask/provision.sh"]
+    user: postgres
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-securetask}
+      PGUSER: ${POSTGRES_USER:-securetask}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      PGCONNECT_TIMEOUT: "5"
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-}
+      POSTGRES_MIGRATION_PASSWORD: ${POSTGRES_MIGRATION_PASSWORD:-}
+    volumes:
+      - ./postgres/provision.sh:/securetask/provision.sh:ro
+      - ./postgres/roles.sql:/securetask/roles.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [database]
+    restart: "no"
+
+  db-migrate:
+    image: "${COMPOSE_PROJECT_NAME}-backend"
+    pull_policy: never
+    command: ["node", "backend/dist/src/migration-entry.js"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-securetask}
+      PGUSER: securetask_migrator
+      PGPASSWORD: ${POSTGRES_MIGRATION_PASSWORD:-}
+    volumes:
+      - ./postgres/application-grants.sql:/securetask/application-grants.sql:ro
+    depends_on:
+      db-bootstrap:
+        condition: service_completed_successfully
+    networks: [database]
+    restart: "no"
 
   postgres:
     image: postgres:17.12-bookworm

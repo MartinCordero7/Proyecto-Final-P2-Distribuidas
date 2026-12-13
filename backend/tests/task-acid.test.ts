@@ -18,6 +18,7 @@ describe.runIf(process.env.SECURETASK_ACID_POSTGRES === '1')('PostgreSQL desecha
   let repository: TaskRepository;
   let server: Server;
   let origin: string;
+  const fixturePassword = process.env.SECURETASK_ACID_MIGRATOR_PASSWORD;
   const owner = 'acid-owner';
   const other = 'acid-other';
 
@@ -25,7 +26,10 @@ describe.runIf(process.env.SECURETASK_ACID_POSTGRES === '1')('PostgreSQL desecha
     const port = Number(process.env.PGPORT);
     assert(process.env.PGHOST === '127.0.0.1' && process.env.PGDATABASE === 'securetask_lsp_test' &&
       Number.isInteger(port) && port > 0 && port <= 65535, 'Se requiere la base desechable securetask_lsp_test en loopback.');
-    observer = new pg.Pool({ connectionTimeoutMillis: 5000, application_name: 'securetask-acid-observer' });
+    observer = new pg.Pool({
+      connectionTimeoutMillis: 5000, application_name: 'securetask-acid-observer',
+      ...(fixturePassword ? { user: 'securetask_migrator', password: fixturePassword } : {}),
+    });
     const { rows: [target] } = await observer.query<{ database: string }>('SELECT current_database() AS database');
     assert.equal(target.database, 'securetask_lsp_test');
     writer = new pg.Pool({
@@ -71,7 +75,7 @@ describe.runIf(process.env.SECURETASK_ACID_POSTGRES === '1')('PostgreSQL desecha
   async function waitForBlockedQueries(fragment: string, count: number) {
     const deadline = Date.now() + 4500;
     while (Date.now() < deadline) {
-      const { rows: [row] } = await observer.query<{ waiting: number }>(
+      const { rows: [row] } = await writer.query<{ waiting: number }>(
         `SELECT count(DISTINCT pid)::int AS waiting FROM pg_stat_activity
          WHERE application_name = 'securetask-acid-write' AND state = 'active'
            AND wait_event_type = 'Lock' AND position($1 in query) > 0`, [fragment],
@@ -204,16 +208,16 @@ describe.runIf(process.env.SECURETASK_ACID_POSTGRES === '1')('PostgreSQL desecha
 
   it('CON-CP03 PostgreSQL rechaza estados y prioridades inválidos', async () => {
     const task = await create();
-    await expect(observer.query('UPDATE tasks SET status = $2 WHERE id = $1', [task.id, 'archived']))
+    await expect(writer.query('UPDATE tasks SET status = $2 WHERE id = $1', [task.id, 'archived']))
       .rejects.toMatchObject({ code: '23514', constraint: 'tasks_status_check' });
-    await expect(observer.query('UPDATE tasks SET priority = $2 WHERE id = $1', [task.id, 'urgent']))
+    await expect(writer.query('UPDATE tasks SET priority = $2 WHERE id = $1', [task.id, 'urgent']))
       .rejects.toMatchObject({ code: '23514', constraint: 'tasks_priority_check' });
     await expect(insertHistory(task.id, 'pending', 'archived', owner, 2))
       .rejects.toMatchObject({ code: '23514', constraint: 'task_history_new_status_check' });
     console.info('CON-CP03 PostgreSQL devolvió 23514 por estado, prioridad y estado del historial inválidos.');
   });
 
-  const insertHistory = (id: string, before: string, after: string, uid: string, version: number) => observer.query(
+  const insertHistory = (id: string, before: string, after: string, uid: string, version: number) => writer.query(
     'INSERT INTO task_history (task_id, previous_status, new_status, changed_by, task_version) VALUES ($1,$2,$3,$4,$5)',
     [id, before, after, uid, version],
   );
@@ -232,9 +236,9 @@ describe.runIf(process.env.SECURETASK_ACID_POSTGRES === '1')('PostgreSQL desecha
 
   it('CON-CP06 rechaza versiones inválidas y nulas con SQLSTATE 23514 y 23502', async () => {
     const task = await create();
-    await expect(observer.query('UPDATE tasks SET version = 0 WHERE id = $1', [task.id]))
+    await expect(writer.query('UPDATE tasks SET version = 0 WHERE id = $1', [task.id]))
       .rejects.toMatchObject({ code: '23514', constraint: 'tasks_version_positive' });
-    await expect(observer.query('UPDATE tasks SET version = NULL WHERE id = $1', [task.id]))
+    await expect(writer.query('UPDATE tasks SET version = NULL WHERE id = $1', [task.id]))
       .rejects.toMatchObject({ code: '23502', column: 'version' });
     await expect(insertHistory(task.id, 'pending', 'completed', owner, 1))
       .rejects.toMatchObject({ code: '23514', constraint: 'task_history_task_version_check' });
@@ -270,9 +274,12 @@ describe.runIf(process.env.SECURETASK_ACID_POSTGRES === '1')('PostgreSQL desecha
   });
 
   it('CON-CP10 aplica migraciones en un esquema vacío y las vuelve a ejecutar sin alterar datos', async () => {
-    const schema = 'acid_' + randomUUID().replaceAll('-', '');
-    await observer.query(`CREATE SCHEMA ${schema}`);
-    const clean = new pg.Pool({ options: '-c search_path=' + schema });
+    const schema = fixturePassword ? 'acid_migration_test' : 'acid_' + randomUUID().replaceAll('-', '');
+    if (!fixturePassword) await observer.query(`CREATE SCHEMA ${schema}`);
+    const clean = new pg.Pool({
+      options: '-c search_path=' + schema,
+      ...(fixturePassword ? { user: 'securetask_migrator', password: fixturePassword } : {}),
+    });
     try {
       await migrate(clean, new URL('../migrations/', import.meta.url));
       const fresh = new TaskRepository(clean);
@@ -285,7 +292,11 @@ describe.runIf(process.env.SECURETASK_ACID_POSTGRES === '1')('PostgreSQL desecha
       expect(await fresh.listHistory(owner, task.id)).toHaveLength(1);
     } finally {
       await clean.end();
-      await observer.query(`DROP SCHEMA ${schema} CASCADE`);
+      if (fixturePassword) {
+        await observer.query('DROP TABLE IF EXISTS acid_migration_test.task_history, acid_migration_test.tasks, acid_migration_test.schema_migrations');
+      } else {
+        await observer.query(`DROP SCHEMA ${schema} CASCADE`);
+      }
     }
   });
 

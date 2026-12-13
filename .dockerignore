@@ -21,6 +21,9 @@ secrets/
 **/*.p8
 **/*.jks
 **/*.token
+**/*.pgdump
+**/*.pgdump.enc
+**/*.key.dpapi
 **/*.log
 .npm-cache
 .local

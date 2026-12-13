@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import type { Server } from 'node:http';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, type AppDependencies } from '../src/app.js';
+import { changeAdminRole } from '../src/admin-role.js';
 import { firebaseAuthBoundary } from '../src/firebase.js';
 import { classifyPostgresError } from '../src/postgres.js';
 import * as logging from '../src/telemetry/logging.js';
@@ -69,6 +70,29 @@ function createdTaskPath(response: Response): string {
   assert(path && path.startsWith('/api/tasks/'));
   return path;
 }
+
+it('AUTH-CP13 conserva el bloqueo ADMIN si quedó pendiente revocar sesiones', async () => {
+  let claims: Record<string, unknown> = { admin: true, fixture: true };
+  const account = () => ({ uid: 'fixture-admin', disabled: false, customClaims: claims });
+  const revokeRefreshTokens = vi.fn<() => Promise<void>>()
+    .mockRejectedValueOnce(new Error('Interrupción de prueba'))
+    .mockResolvedValueOnce(undefined);
+  const admin = {
+    getUser: async () => account(),
+    getUserByEmail: async () => account(),
+    async setCustomUserClaims(_uid: string, next: Record<string, unknown>) { claims = next; },
+    revokeRefreshTokens,
+  };
+  const request = await mount(dependencies({ adminAccounts: admin }));
+  const headers = session('fixture-admin');
+  expect((await request('/api/admin/stats', { headers })).status).toBe(200);
+  expect(await changeAdminRole(admin, 'revoke', 'uid:fixture-admin')).toBe('claim_removed_pending_revocation');
+  expect(claims).toEqual({ fixture: true });
+  expect((await request('/api/admin/stats', { headers })).status).toBe(403);
+  expect((await request('/api/tasks', { headers })).status).toBe(200);
+  expect(await changeAdminRole(admin, 'revoke', 'uid:fixture-admin')).toBe('revoked');
+  expect(revokeRefreshTokens).toHaveBeenCalledTimes(2);
+});
 
 it('DIP-CP01 monta Express con dependencias alternativas', async () => {
   const request = await mount(dependencies());

@@ -1,7 +1,6 @@
 import pg from 'pg';
 import { createApp } from './app.js';
 import { firebaseAuthBoundary, initializeFirebase } from './firebase.js';
-import { migrate } from './migrate.js';
 import { readPostgres } from './postgres.js';
 import { TaskRepository } from './task-repository.js';
 import { dependencyFailure, observeRuntime } from './telemetry/business.js';
@@ -41,7 +40,9 @@ async function start() {
   if (!origin || !/^https?:$/.test(new URL(origin).protocol) || new URL(origin).origin !== origin) {
     throw new Error('APP_ORIGIN debe ser un origen HTTP o HTTPS sin ruta.');
   }
-  await migrate(db);
+  const { rows } = await db.query<{ name: string }>('SELECT current_user AS name');
+  if (rows[0]?.name !== 'securetask_app') throw new Error('Rol SQL de ejecución incorrecto.');
+  await db.query('SELECT 1 FROM public.tasks, public.task_history LIMIT 0');
   observeRuntime(db);
   const port = Number(process.env.PORT ?? 3000);
   // SOLID - DIP: El arranque resuelve los contratos de Express con un

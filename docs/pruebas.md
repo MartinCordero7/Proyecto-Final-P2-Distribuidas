@@ -1,5 +1,27 @@
 # Pruebas y evidencias de SecureTask 2.0
 
+## Fases 16 y 17 · Autenticación e infraestructura
+
+| Verificación | Resultado |
+| --- | --- |
+| Referencia `3680f32` | Vitest 97/97 y Playwright 18/18. |
+| Regresión con roles separados | Vitest 115/115 con PostgreSQL y Playwright 19/19 con y sin observabilidad. Compilación y tipos estrictos aprobados. |
+| Autenticación | AUTH-CP01–17 comprobados mediante el emulador y dobles según el caso. La sesión anterior y la sesión nueva sin ADMIN devolvieron 403 tras retirar el rol. La verificación con Firebase real queda pendiente. |
+| Mínimo privilegio | Dieciséis comprobaciones PostgreSQL. CRUD e historial permitidos, cambios administrativos y modificaciones directas del historial rechazados. |
+| Instalación y adopción | Dos migraciones aplicadas desde una base vacía; se preservaron los datos de la base previa y su registro de migraciones. |
+| Persistencia, excepciones y observabilidad | CP15, DUR-CP01–05, recuperación de PostgreSQL y Auth Emulator, y comprobaciones de Loki, Prometheus, Tempo y Grafana aprobadas. |
+
+[Autenticación](screenshots/fase-16/autenticacion.txt) · [Privilegios](screenshots/fase-17/privilegios.txt) · [Instalación](screenshots/fase-17/instalacion.txt) · [Regresión](screenshots/fase-17/regresion.txt) · [Despliegue](screenshots/fase-17/despliegue.txt)
+
+Después de [preparar la pila ACID](#preparar-la-pila-acid), ejecuta las comprobaciones específicas desde PowerShell. El puerto SQL se publica sólo en el laboratorio. El migrador de ese laboratorio prepara el trigger de prueba y Express hace las escrituras con `securetask_app`.
+
+```powershell
+npm.cmd test -- backend/tests/postgres-privileges.test.ts --reporter=verbose
+npm.cmd test -- backend/tests/http.test.ts -t AUTH-CP13 --reporter=verbose
+npm.cmd run test:e2e -- tests/e2e/auth.spec.ts tests/e2e/admin.spec.ts tests/e2e/tasks.spec.ts tests/e2e/task-history.spec.ts
+node scripts/test-dependency-recovery.mjs --firebase
+```
+
 ## Fases 12 a 15 · Observabilidad
 
 | Ejecución | Resultado |
@@ -79,18 +101,18 @@ Usa una sesión PowerShell nueva desde la raíz. Comprueba libres 18085, 9299, 4
 New-Item -ItemType Directory -Force '.local/acid' | Out-Null
 $acidLabPassword = node -p "require('node:crypto').randomBytes(32).toString('hex')"
 if ($LASTEXITCODE -ne 0 -or -not $acidLabPassword) { throw 'Falta la contraseña temporal.' }
+$acidLabAppPassword = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+$acidLabMigratorPassword = node -p "require('node:crypto').randomBytes(32).toString('hex')"
 [IO.File]::WriteAllLines((Join-Path $PWD '.local/acid/stack.env'), [string[]]@(
     'APP_PORT=18085', 'APP_ORIGIN=http://localhost:18085', 'FIREBASE_AUTH_PORT=9299', 'FIREBASE_UI_PORT=4002',
-    "EMULATOR_POSTGRES_PASSWORD=$acidLabPassword"
+    'EMULATOR_POSTGRES_DB=securetask_lsp_test',
+    "EMULATOR_POSTGRES_PASSWORD=$acidLabPassword",
+    "POSTGRES_APP_PASSWORD=$acidLabAppPassword",
+    "POSTGRES_MIGRATION_PASSWORD=$acidLabMigratorPassword"
 ))
 [IO.File]::WriteAllText((Join-Path $PWD '.local/acid/stack.yaml'), @'
 services:
-  backend:
-    environment:
-      PGDATABASE: securetask_lsp_test
   postgres:
-    environment:
-      POSTGRES_DB: securetask_lsp_test
     ports:
       - "127.0.0.1:15434:5432"
     networks: [database, lsp_test]
@@ -101,11 +123,15 @@ $acidLab = @('compose', '--env-file', '.local/acid/stack.env', '-p', 'securetask
     '-f', 'compose.yaml', '-f', 'compose.emulator.yaml', '-f', '.local/acid/stack.yaml')
 docker @acidLab up --build -d --wait --wait-timeout 150
 if ($LASTEXITCODE -ne 0) { throw 'No arrancó la pila desechable.' }
+docker @acidLab exec -T postgres psql -XAt -U securetask_demo -d securetask_lsp_test -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA IF NOT EXISTS acid_migration_test AUTHORIZATION securetask_migrator'
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar el esquema desechable de pruebas.' }
 $env:PGHOST = '127.0.0.1'
 $env:PGPORT = '15434'
 $env:PGDATABASE = 'securetask_lsp_test'
-$env:PGUSER = 'securetask_demo'
-$env:PGPASSWORD = $acidLabPassword
+$env:PGUSER = 'securetask_app'
+$env:PGPASSWORD = $acidLabAppPassword
+$env:SECURETASK_ACID_MIGRATOR_PASSWORD = $acidLabMigratorPassword
+$env:SECURETASK_SQL_PRIVILEGES = '1'
 $env:SECURETASK_LSP_POSTGRES = '1'
 $env:SECURETASK_ACID_POSTGRES = '1'
 $env:APP_ORIGIN = 'http://localhost:18085'

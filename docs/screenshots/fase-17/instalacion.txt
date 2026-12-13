@@ -1,0 +1,19 @@
+Instalación limpia en securetask-p2-fase17-clean. Sin contenedores o volúmenes previos.
+Docker 29.10.1 y Compose 5.8.1. Construcción e inicialización desde el directorio de datos vacío.
+Salud HTTP 200 en la aplicación de prueba, puerto 18086.
+Redes separadas de aplicación y base. Rangos locales del ensayo 10.230.78.0/28 y 10.230.78.16/28.
+Volúmenes independientes:
+securetask-p2-fase17-clean_firebase_demo_data
+securetask-p2-fase17-clean_pg_demo_data
+SERVICE   STATUS   PORTS
+backend   Up 19 seconds (healthy)
+db-bootstrap   Exited (0) 24 seconds ago
+db-migrate   Exited (0) 23 seconds ago
+firebase   Up 30 seconds (healthy)   127.0.0.1:9399->9399/tcp, 127.0.0.1:4003->4000/tcp
+frontend   Up 10 seconds (healthy)   127.0.0.1:18086->8080/tcp
+postgres   Up 30 seconds (healthy)   5432/tcp
+Registro en la instalación limpia: 001_tasks.sql, 002_task_history.sql. Cero tareas y cero eventos en ambos recuentos.
+Adopción sobre un volumen temporal existente de la referencia. Formato tareas:huella:eventos:huella:migraciones.
+Antes: 64:4c40993eab87b37269e142c61f60d18a:19:313052007204d41793f190822094f285:001_tasks.sql,002_task_history.sql
+Después: 64:4c40993eab87b37269e142c61f60d18a:19:313052007204d41793f190822094f285:001_tasks.sql,002_task_history.sql
+Bootstrap y migrador completaron en 0, también después de volver a ejecutar Compose según CP15.

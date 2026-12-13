@@ -1,0 +1,14 @@
+SecureTask 2.0 · Firebase Authentication Emulator · cuentas sintéticas example.test.
+AUTH-CP01–03: registro y login correctos; credencial incorrecta rechazada sin detalle interno. Playwright CP01–CP03.
+AUTH-CP04–06: cabecera ausente, malformada y token inválido → HTTP 401 UNAUTHENTICATED y WWW-Authenticate: Bearer.
+AUTH-CP07–09: USER conserva sus operaciones personales y recibe HTTP 403 en rutas ADMIN. ADMIN obtiene HTTP 200.
+AUTH-CP10–11: leer, cambiar o eliminar la tarea ajena y leer su historial → HTTP 404.
+AUTH-CP12: el cierre redirige a iniciar sesión y bloquea la ruta privada del navegador. Otro token emitido antes mantiene HTTP 200.
+AUTH-CP13 acceso previo HTTP 200; token anterior HTTP 403; nueva sesión sin claim ADMIN HTTP 403.
+AUTH-CP13 con doble de revocación: claim retirado, sesión parcial diagnosticada. ADMIN HTTP 403, acceso personal HTTP 200. El segundo intento concluye.
+AUTH-CP14–15: Auth Emulator detenido → HTTP 503 para solicitud autenticada y HTTP 401 sin token. Salud SQL HTTP 200. Tras recuperar Auth, login del mismo UID y ruta protegida HTTP 200.
+AUTH-CP16: el emulador requiere proyecto demo y un host local o firebase de Compose. Se rechazan credenciales reales en ese modo y la variable de emulador en modo real.
+AUTH-CP17: cuenta sintética deshabilitada en Auth Emulator → HTTP 401 con el token emitido anteriormente.
+Expiración, revocación de token y cuenta deshabilitada se caracterizan por códigos del SDK en EXC-CP04. La prueba del emulador comprueba cuenta deshabilitada y retirada del claim.
+Firebase real: .env.real ausente y 0/3 claves de configuración real relevantes en .env. El contenedor original declara proyecto y montaje privado. No se abrieron credenciales ni se realizaron solicitudes al proveedor real.
+Firebase real pendiente: configurar proyecto autorizado, probar firma/audiencia, renovación, expiración, revocación y Google con identidades de prueba.

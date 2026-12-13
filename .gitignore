@@ -38,3 +38,5 @@ grafana.db*
 *.sqlite
 *.sqlite3
 *.pgdump
+*.pgdump.enc
+*.key.dpapi

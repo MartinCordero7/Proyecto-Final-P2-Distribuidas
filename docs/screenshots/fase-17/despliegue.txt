@@ -1,0 +1,25 @@
+Pila habitual securetask-p2-emulator. GET /api/health HTTP 200.
+Antes: 3:25c027f5204c7ca067514f24e287ca3a:0:d41d8cd98f00b204e9800998ecf8427e:001_tasks.sql,002_task_history.sql
+Después: 3:25c027f5204c7ca067514f24e287ca3a:0:d41d8cd98f00b204e9800998ecf8427e:001_tasks.sql,002_task_history.sql
+Formato: número y huella de tareas, número y huella de eventos, nombres de migraciones. Las huellas incluyen versiones.
+Respaldo SQL verificado y cifrado fuera de Git, con clave protegida localmente.
+Cuenta de aplicación: securetask_app|f|f|f|f|f (superuser, createdb, createrole, replication, bypassrls).
+Express recibe sólo su credencial SQL. Bootstrap y migrador completaron con código 0.
+Conservados los 8 contenedores de dependencias y frontend. Contenedores originales intactos: 7.
+SERVICE   STATUS   PORTS
+backend   Up 12 seconds (healthy)
+collector   Up 24 minutes   4317-4318/tcp, 55679/tcp
+db-bootstrap   Exited (0) 14 seconds ago
+db-migrate   Exited (0) 13 seconds ago
+firebase   Up 6 hours (healthy)   127.0.0.1:9199->9199/tcp, 127.0.0.1:4001->4000/tcp
+frontend   Up 24 minutes (healthy)   127.0.0.1:18084->8080/tcp
+grafana   Up 24 minutes   127.0.0.1:3001->3000/tcp
+loki   Up 24 minutes   3100/tcp
+postgres   Up 6 hours (healthy)   5432/tcp
+prometheus   Up 24 minutes   9090/tcp
+tempo   Up 24 minutes
+
+Verificación funcional habitual, exclusivamente con una solicitud anónima de lectura:
+Collector, Loki, Prometheus y Tempo operativos. Grafana verificó las tres fuentes y el dashboard.
+GET /api/tasks devolvió HTTP 401 UNAUTHENTICATED y produjo un contador HTTP, un log Loki y una traza Tempo.
+request_id 4e4f4b3a-6a38-4939-b752-10db9cda7584; trace_id a4112e4b8ad437ac4c2d75533517a595

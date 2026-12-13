@@ -74,28 +74,33 @@ Firebase incluye el claim `admin: true` en el ID token de la cuenta administrado
 
 ## Ejecución mediante Firebase Authentication Emulator
 
-El emulador usa cuentas locales del proyecto `demo-securetask` y un volumen propio. Para preparar el entorno por primera vez desde PowerShell, genera la contraseña de PostgreSQL en `.env`, que Git excluye.
+El emulador usa cuentas locales del proyecto `demo-securetask` y un volumen propio. Desde PowerShell, prepara tres contraseñas distintas en `.env`, que Git excluye. Si ya existe el volumen, conserva la contraseña original de bootstrap.
 
 ```powershell
 if (-not (Test-Path -LiteralPath '.env')) {
-    $emulatorPassword = node -p "require('node:crypto').randomBytes(32).toString('hex')"
-    if ($LASTEXITCODE -ne 0 -or -not $emulatorPassword) { throw 'No se pudo generar la contraseña local' }
     @(
         'APP_PORT=18084'
         'APP_ORIGIN=http://localhost:18084'
         'FIREBASE_AUTH_PORT=9199'
         'FIREBASE_UI_PORT=4001'
-        "EMULATOR_POSTGRES_PASSWORD=$emulatorPassword"
     ) | Set-Content -LiteralPath '.env' -Encoding ascii
-    Remove-Variable emulatorPassword
 }
+foreach ($variable in 'EMULATOR_POSTGRES_PASSWORD', 'POSTGRES_MIGRATION_PASSWORD', 'POSTGRES_APP_PASSWORD') {
+    $lines = Get-Content -LiteralPath '.env'
+    if ($lines -match ("^$variable=.+")) { continue }
+    if ($lines -match ("^$variable=")) { throw "Completa $variable en .env" }
+    $localPassword = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+    if ($LASTEXITCODE -ne 0 -or -not $localPassword) { throw 'No se pudo generar la contraseña local' }
+    Add-Content -LiteralPath '.env' -Encoding ascii -Value "$variable=$localPassword"
+}
+Remove-Variable -Name localPassword -ErrorAction SilentlyContinue
 docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml up --build -d --wait
-docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml ps
+docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml ps -a
 ```
 
 Abre [SecureTask 2.0](http://localhost:18084) y comprueba la etiqueta **Emulador local** al ingresar. El [endpoint de salud](http://localhost:18084/api/health) debe responder HTTP 200. La [interfaz del emulador](http://localhost:4001/auth) muestra las cuentas locales. Usa direcciones ficticias como `usuario@example.test`.
 
-Compose crea las redes `securetask-p2-emulator_app` y `securetask-p2-emulator_database`, y los volúmenes `securetask-p2-emulator_pg_demo_data` y `securetask-p2-emulator_firebase_demo_data`. Los tres puertos publicados se enlazan a `127.0.0.1`. PostgreSQL y la API se comunican por las redes de Docker.
+Compose crea las redes `securetask-p2-emulator_app` y `securetask-p2-emulator_database`, y los volúmenes `securetask-p2-emulator_pg_demo_data` y `securetask-p2-emulator_firebase_demo_data`. Los tres puertos publicados se enlazan a `127.0.0.1`. `db-bootstrap` y `db-migrate` deben terminar con código 0. Express se conecta como `securetask_app` después de la migración. [Separación de cuentas y actualización segura](docs/infraestructura.md)
 
 ```powershell
 docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml logs --tail=100
@@ -112,14 +117,14 @@ La ejecución normal del emulador sigue disponible con los dos archivos Compose 
 
 ## Configuración opcional de Firebase real
 
-La Fase 00 se verificó con el emulador. Si dos aplicaciones usan el mismo proyecto de Firebase real, comparten las identidades y los Custom Claims. Un cambio de rol en ese proyecto puede afectar a ambas aplicaciones.
+La Fase 16 validó el emulador. La prueba de SecureTask 2.0 con un proveedor real queda pendiente. Si dos aplicaciones usan el mismo proyecto de Firebase real, comparten las identidades y los Custom Claims. Verifica el proyecto autorizado antes de crear cuentas o cambiar roles. [Alcance de autenticación](docs/autenticacion.md)
 
 1. Abre [Firebase Console](https://console.firebase.google.com/), crea un proyecto para la práctica y anota su **ID del proyecto**. Puedes omitir Google Analytics. Mantén el plan gratuito si cubre la práctica.
 2. En **Configuración del proyecto → General → Tus apps**, registra una aplicación web con el botón **`</>`**. Copia los valores públicos `projectId`, `apiKey`, `authDomain` y `appId`.
 3. Abre **Authentication → Comenzar → Sign-in method**. Habilita **Correo electrónico/contraseña** y guarda. Luego habilita **Google**, selecciona un correo de asistencia para el proyecto y guarda.
 4. En **Authentication → Settings → Authorized domains**, agrega `localhost` para el entorno local. Escribe el dominio sin protocolo ni puerto. Abre la aplicación usando `localhost` de forma consistente.
 5. En **Configuración del proyecto → Cuentas de servicio**, usa una cuenta autorizada del mismo proyecto con permisos de Firebase Authentication para consultar cuentas, gestionar claims y revocar sesiones. Para la práctica, genera la clave privada desde Firebase Console si la política del proyecto lo permite. Guarda el archivo como `secrets/service-account.json` o en una ruta privada fuera del repositorio.
-6. Copia `.env.example` como `.env.real` y completa la configuración pública, la ruta a la cuenta privada y una contraseña local para PostgreSQL. Git excluye `.env.real`.
+6. Copia `.env.example` como `.env.real` y completa la configuración pública, la ruta a la cuenta privada y tres contraseñas independientes de PostgreSQL. Git excluye `.env.real`.
 7. Ejecuta Docker Compose, abre la aplicación y registra una cuenta de prueba. Comprueba que la cuenta aparece en **Authentication → Users**.
 8. Elige otra cuenta de prueba para ADMIN o promueve la cuenta existente con el script de administración. Vuelve a iniciar sesión y verifica ambos roles.
 
@@ -132,8 +137,9 @@ Usa `.env` con el emulador y `--env-file .env.real` al ejecutar el modo real.
 | `APP_PORT`, `APP_ORIGIN` | Puerto local y origen exacto permitido por la API. Actualiza ambos si cambias el puerto. |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_AUTH_DOMAIN`, `FIREBASE_WEB_APP_ID` | Configuración pública del SDK web. El ID también identifica el proyecto en Firebase Admin. |
 | `FIREBASE_SERVICE_ACCOUNT_FILE` | Ruta privada del JSON montado en modo de solo lectura en el backend. Usa barras `/` en rutas Windows. |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Parámetros de la base de datos del modo real. |
-| `EMULATOR_POSTGRES_PASSWORD` | Contraseña local de la base de datos del emulador. |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Base y credencial de bootstrap del modo real. |
+| `EMULATOR_POSTGRES_PASSWORD` | Credencial de bootstrap del emulador. |
+| `POSTGRES_MIGRATION_PASSWORD`, `POSTGRES_APP_PASSWORD` | Credenciales de migración y aplicación. Usa valores distintos entre sí y respecto al bootstrap, con valores propios para cada entorno. |
 | `FIREBASE_AUTH_PORT`, `FIREBASE_UI_PORT` | Puertos locales del emulador. Solo se usan con la configuración emulada. |
 
 El SDK web se configura al construir el frontend. Reconstruye la imagen si cambias las variables públicas. Las variables de activación del emulador se establecen mediante el segundo archivo Compose.
@@ -323,7 +329,7 @@ Las capturas corresponden a la comprobación manual del estudiante. Por privacid
 | El navegador muestra error de dominio al entrar con Google | Agrega `localhost` en los dominios autorizados, confirma que el proveedor está habilitado y permite ventanas emergentes. |
 | La API responde 403 a una cuenta recién promovida | Cierra la sesión, vuelve a iniciar sesión y comprueba el rol en el perfil. |
 | El navegador recibe 403 al cambiar el puerto | Ajusta `APP_PORT` y `APP_ORIGIN` y vuelve a crear los servicios. Usa el mismo host y puerto configurados. |
-| PostgreSQL mantiene la contraseña anterior | La imagen aplica las variables al crear el volumen. Cambia la contraseña en la base existente o crea un volumen nuevo si puedes descartar sus datos. |
+| PostgreSQL mantiene la contraseña de bootstrap anterior | Conserva la configuración original del volumen y usa el procedimiento de adopción. [Actualización](docs/infraestructura.md#instalación-y-actualización) |
 | El emulador no levanta por un puerto ocupado | Elige puertos libres para `FIREBASE_AUTH_PORT` y `FIREBASE_UI_PORT`. Si cambias el puerto de Auth, vuelve a ejecutar Compose con `up --build` para actualizar Firebase y el frontend. |
 
 ## Consideraciones de seguridad

@@ -164,8 +164,6 @@ En reposo los cinco contenedores adicionales sumaron unos 411 MiB. Durante la re
 
 Playwright aprobó 18/18 en ambos modos y Vitest 97/97 con PostgreSQL. El perfil temporal permitió crear tareas al detener cada servicio de observabilidad por separado. La pila habitual mantuvo las tres tareas y sus versiones, con el historial intacto y cuatro contenedores principales saludables. [Regresión](screenshots/fase-15/regresion.txt) · [Integración](screenshots/fase-15/integracion.txt) · [Despliegue](screenshots/fase-15/despliegue.txt)
 
-## Propuesta para las fases 16 y 17
+## Compatibilidad con la separación de roles
 
-**Fase 16.** Repetir inicio de sesión, revocación, ADMIN/USER y acceso por propietario en el emulador. Acordar el proyecto, las cuentas de prueba y la autorización específica para operar sobre identidades o Custom Claims de Firebase real. Mantener la cuenta de servicio fuera de Git y documentar resultados por proveedor.
-
-**Fase 17.** Resolver DOCKER-003 con credenciales separadas para bootstrap, migración y ejecución. Conceder al rol ordinario conexión, uso de esquema y operaciones requeridas sobre tareas e historial. Comprobar permisos positivos y prohibición de DDL en una pila aislada. Verificar redes, arranque desde cero, volúmenes, reinicios y healthchecks con y sin observabilidad.
+El backend utiliza `securetask_app` para los spans y las métricas del pool. Bootstrap y migración usan otras identidades. La regresión verifica recepción en Loki, Prometheus y Tempo y la recuperación de dependencias. [Infraestructura](infraestructura.md) · [Regresión](screenshots/fase-17/regresion.txt)
