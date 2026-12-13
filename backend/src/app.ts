@@ -8,6 +8,7 @@ import { authenticate, requireAdmin } from './auth.js';
 import { handleError, HttpError, missing } from './errors.js';
 import type { AdminTaskReader, PersonalTaskRepository, TaskHistoryReader, TaskStatusReader } from './task-repository-contract.js';
 import { tasksRouter } from './tasks.js';
+import { observeHttp } from './telemetry/http.js';
 
 export type AppDependencies = {
   tasks: PersonalTaskRepository;
@@ -32,6 +33,7 @@ export function createApp({
   const app = express();
   const api = Router();
   if (behindProxy) app.set('trust proxy', 1);
+  app.use(observeHttp);
   app.use(helmet());
   app.use('/api', api);
   api.use((req, res, next) => {

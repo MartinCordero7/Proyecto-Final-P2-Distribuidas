@@ -1,0 +1,7 @@
+Pila desechable, node scripts/test-observability.mjs --outages.
+Selector Loki: {service_name="securetask-api"} | json
+El índice de Loki devolvió únicamente service_name y deployment_environment_name.
+Los dos registros siguientes son eventos reales de tareas y cuentas sintéticas.
+LOG-CP01–08 JSON, validación, conflicto, COMMIT, ROLLBACK, redacción stdout/OTLP y consulta Loki verificados.
+{"level":"warn","timestamp":"2026-12-13T19:09:05.149Z","service":"securetask-api","environment":"emulator","event":"transaction.finished","request_id":"8eb7e963-d5d8-434f-b8fe-60f80696821b","http_method":"PATCH","http_route":"/api/tasks/:id","trace_id":"cd922fc5468951d08af7f58b3d4efd2a","span_id":"45b6b890611cad74","result":"rolled_back","message":"Transacción finalizada"}
+{"level":"info","timestamp":"2026-12-13T19:09:04.807Z","service":"securetask-api","environment":"emulator","event":"transaction.finished","request_id":"b05289c7-f4d9-4072-af49-2151b519091a","http_method":"PATCH","http_route":"/api/tasks/:id","trace_id":"ce4c8f082f2f1587cd33c5b0ff0f31e9","span_id":"55a73caeb3f2b748","result":"committed","message":"Transacción finalizada"}

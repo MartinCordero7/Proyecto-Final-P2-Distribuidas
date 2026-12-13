@@ -1,5 +1,33 @@
 # Pruebas y evidencias de SecureTask 2.0
 
+## Fases 12 a 15 · Observabilidad
+
+| Ejecución | Resultado |
+| --- | --- |
+| Referencia `c7bad0d` | Vitest 94/94 y Playwright 18/18. |
+| Regresión | TypeScript, Vite y tipos estrictos aprobados. Vitest 97/97 con PostgreSQL, Playwright 18/18 con exportación desactivada y 18/18 con exportación activa. CP15 y DUR-CP01–05 aprobadas. |
+| LOG-CP01–08 | JSON local, eventos y correlación en Loki. Marcadores de cuerpo, credencial sintética y URL ausentes de la salida comprobada. |
+| MET-CP01–09 | Incrementos reales, histograma, conflictos, rollback y cardinalidad verificados mediante Prometheus. |
+| TRA-CP01–09 | Traza confirmada, revertida y de dependencia, con ID W3C, relaciones padre-hijo y vínculo con logs. |
+| Integración | Cinco endpoints disponibles, fuentes y dashboard aprovisionados. El perfil dejó crear tareas con cada servicio de telemetría apagado por separado. |
+
+[Logs](screenshots/fase-12/loki-y-redaccion.txt) · [Métricas](screenshots/fase-13/prometheus.txt) · [Trazas](screenshots/fase-14/tempo.txt) · [Integración](screenshots/fase-15/integracion.txt) · [Regresión](screenshots/fase-15/regresion.txt) · [Recursos](screenshots/fase-15/recursos.txt)
+
+Primero ejecuta la [preparación de la pila ACID](#preparar-la-pila-acid). Verifica que 13001 esté libre para esta prueba y conserva su archivo local de contraseñas. El script requiere el proyecto desechable y comprueba los volúmenes antes de detener servicios.
+
+```powershell
+$grafanaLabPassword = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+Add-Content -Encoding ascii .local/acid/stack.env @('GRAFANA_PORT=13001', "GRAFANA_ADMIN_PASSWORD=$grafanaLabPassword")
+$obsLab = $acidLab + @('-f', 'compose.observability.yaml', '--profile', 'observability')
+docker @obsLab up -d --build --wait
+npm.cmd test -- backend/tests/observability.test.ts --reporter=verbose
+node scripts/test-observability.mjs
+node scripts/test-observability.mjs --outages
+npm.cmd run test:e2e
+```
+
+`--outages` comprueba PostgreSQL, recuperación, interrupciones individuales en telemetría y recreación de Grafana con el mismo volumen. Para repetir CP15 y el ensayo de durabilidad sigue las instrucciones de la pila ACID. Para retirar los recursos de observabilidad y datos temporales, usa `docker @obsLab down --volumes` con ese mismo nombre de proyecto.
+
 ## Fase 11 · Manejo integral de excepciones
 
 | Ejecución | Resultado final |

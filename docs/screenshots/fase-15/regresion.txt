@@ -1,0 +1,9 @@
+Referencia c7bad0d: Vitest 94/94 y Playwright 18/18 con PostgreSQL y Auth Emulator.
+TypeScript de backend y frontend y Vite aprobados. Permanecen dos avisos heredados sobre directivas de React Router.
+Comprobación TypeScript estricta de los contratos SOLID, ACID y observabilidad aprobada.
+Vitest 97/97 en 10 suites con PostgreSQL, incluidos casos de SRP, OCP, LSP, ISP, DIP, ACID, excepciones y tres casos nuevos.
+Playwright sin exportación: 18/18.
+Playwright con exportación: 18/18.
+CP15: identidad y tarea conservadas tras reiniciar la pila desechable. Salud HTTP 200.
+DUR-CP01–05: reinicio, recreación con el mismo volumen y SIGKILL confirmados por SQL y API.
+EXC: PostgreSQL y Firebase Emulator devolvieron 503 durante la interrupción y recuperaron HTTP 200.

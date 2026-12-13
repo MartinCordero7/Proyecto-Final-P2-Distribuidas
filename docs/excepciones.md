@@ -57,3 +57,6 @@ Los escenarios EXC-CP01 a EXC-CP17 cubren validaciones, acceso, conflicto, fallo
 3. **1:05–2:00.** Con la [pila desechable preparada](pruebas.md#preparar-la-pila-acid), ejecuta `node scripts/test-dependency-recovery.mjs`. Observa el 503 al detener PostgreSQL y el 200 cuando vuelve, con la misma tarea e historial. Para incluir Firebase Emulator usa `node scripts/test-dependency-recovery.mjs --firebase`. Si el reinicio demora, muestra el [registro de infraestructura ya verificado](screenshots/fase-11/infraestructura.txt).
 
 La propuesta para las fases 12 a 15 se detalla en el [plan integrado de observabilidad](observabilidad.md#propuesta-integrada-tras-la-fase-11).
+## Diagnóstico correlacionado
+
+Las fases 12 a 15 añaden contexto de solicitud, eventos Pino y métricas de rechazos y dependencias en los límites ya clasificados. La API conserva los formatos y códigos HTTP. Los logs y spans usan mensajes y atributos definidos por la aplicación. [Catálogo y correlación](observabilidad.md)

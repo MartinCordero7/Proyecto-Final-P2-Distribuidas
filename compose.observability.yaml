@@ -1,0 +1,76 @@
+services:
+  backend:
+    environment:
+      OBSERVABILITY_ENABLED: "1"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    networks: [app, database, telemetry]
+
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.138.0
+    profiles: [observability]
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    networks: [telemetry]
+    volumes:
+      - ./observability/collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+    mem_limit: 256m
+
+  loki:
+    image: grafana/loki:3.6.7
+    profiles: [observability]
+    command: ["-config.file=/etc/loki/config.yaml"]
+    networks: [telemetry]
+    volumes:
+      - ./observability/loki.yaml:/etc/loki/config.yaml:ro
+      - loki_data:/loki
+    mem_limit: 512m
+
+  prometheus:
+    image: prom/prometheus:v3.5.1
+    profiles: [observability]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=2d", "--storage.tsdb.retention.size=512MB"]
+    networks: [telemetry]
+    volumes:
+      - ./observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    mem_limit: 384m
+
+  tempo:
+    image: grafana/tempo:2.9.0
+    profiles: [observability]
+    command: ["-config.file=/etc/tempo/config.yaml"]
+    networks: [telemetry]
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo/config.yaml:ro
+      - tempo_data:/var/tempo
+    mem_limit: 384m
+
+  grafana:
+    image: grafana/grafana:12.4.1
+    profiles: [observability]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Define GRAFANA_ADMIN_PASSWORD en tu archivo local}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/securetask.json
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    networks: [telemetry, app]
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    mem_limit: 384m
+
+networks:
+  telemetry:
+    internal: true
+
+volumes:
+  loki_data:
+  prometheus_data:
+  tempo_data:
+  grafana_data:

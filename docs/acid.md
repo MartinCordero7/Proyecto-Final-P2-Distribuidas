@@ -94,3 +94,6 @@ Prepara la [pila de validación aislada y variables PowerShell](pruebas.md#prepa
 | 503 | Evaluar una respuesta específica para PostgreSQL o Firebase temporalmente indisponibles cuando se pueda reproducir la causa. Los fallos no clasificados mantienen el 500 genérico actual. |
 
 La propuesta se limita al manejo centralizado de errores, traducción en adaptadores y pruebas de cada respuesta. [Handler actual](../backend/src/errors.ts) · [Auditoría de excepciones](excepciones.md)
+## Telemetría de los resultados transaccionales
+
+Desde las fases 12 a 15, el repositorio registra `committed` después de que COMMIT termina correctamente y `rolled_back` cuando se comprueba la reversión previa a COMMIT. Si el resultado de COMMIT o ROLLBACK es incierto, se registra `unknown`. Los logs, contadores y spans son auxiliares a la transacción. [Eventos y resultados](observabilidad.md)

@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, type AppDependencies } from '../src/app.js';
 import { firebaseAuthBoundary } from '../src/firebase.js';
 import { classifyPostgresError } from '../src/postgres.js';
+import * as logging from '../src/telemetry/logging.js';
 import { InMemoryTaskRepository } from './support/in-memory-task-repository.js';
 
 const taskCounts = { pending: 0, in_progress: 0, completed: 0, total: 0 };
@@ -298,7 +299,7 @@ it('EXC-CP09/15/16 protege detalles de excepciones y recoge rechazos asíncronos
   const marker = 'MARCADOR-PRIVADO-DE-PRUEBA';
   const tasks = new InMemoryTaskRepository();
   vi.spyOn(tasks, 'list').mockRejectedValue(new Error(marker));
-  const diagnostics = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const diagnostics = vi.spyOn(logging, 'logEvent').mockImplementation(() => {});
   try {
     const request = await mount(dependencies({
       tasks, adminTasks: { listSystem: async () => { throw new TypeError(marker); } },
@@ -311,7 +312,7 @@ it('EXC-CP09/15/16 protege detalles de excepciones y recoge rechazos asíncronos
     const unknown = await request('/api/tasks', taskWrite('POST', 'fixture-owner', { title: 'Tarea', [marker]: 'valor' }));
     expect(unknown.status).toBe(400);
     expect(await unknown.text()).not.toContain(marker);
-    expect(diagnostics).toHaveBeenCalledTimes(3);
+    expect(diagnostics.mock.calls.filter(([, event]) => event === 'http.unexpected_error')).toHaveLength(3);
     expect(JSON.stringify(diagnostics.mock.calls)).not.toContain(marker);
   } finally {
     diagnostics.mockRestore();

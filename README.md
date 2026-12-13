@@ -104,6 +104,12 @@ docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yam
 
 El apagado normal exporta las cuentas del emulador a su volumen. Conserva la contraseña de `.env` mientras uses el mismo volumen de PostgreSQL.
 
+## Observabilidad opcional
+
+La API escribe logs JSON con Pino. El perfil opcional exporta logs, métricas y trazas mediante OpenTelemetry Collector hacia Loki, Prometheus y Tempo. Grafana aprovisiona el dashboard **SecureTask 2.0 — Observabilidad** en el puerto local 3001. Los almacenes y Collector quedan en una red interna.
+
+La ejecución normal del emulador sigue disponible con los dos archivos Compose base. Para habilitar el perfil, prepara la contraseña local de Grafana y añade el archivo Compose de observabilidad. [Comandos de activación y desactivación](docs/observabilidad.md#operación-y-defensa) · [Pruebas](docs/pruebas.md#fases-12-a-15--observabilidad)
+
 ## Configuración opcional de Firebase real
 
 La Fase 00 se verificó con el emulador. Si dos aplicaciones usan el mismo proyecto de Firebase real, comparten las identidades y los Custom Claims. Un cambio de rol en ese proyecto puede afectar a ambas aplicaciones.

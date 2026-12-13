@@ -34,3 +34,7 @@ firebase-export-*/
 **/firebase-export-metadata.json
 auth_export/
 .firebase/
+grafana.db*
+*.sqlite
+*.sqlite3
+*.pgdump

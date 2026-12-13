@@ -1,0 +1,22 @@
+Proyecto securetask-p2-emulator y perfil observability.
+Huella anterior, tareas:md5:historial:md5: 3:25c027f5204c7ca067514f24e287ca3a:0:d41d8cd98f00b204e9800998ecf8427e
+Huella posterior, tareas:md5:historial:md5: 3:25c027f5204c7ca067514f24e287ca3a:0:d41d8cd98f00b204e9800998ecf8427e
+La proyección de ambos hashes incluye todos los campos, incluidas las versiones de las tareas.
+PostgreSQL y Firebase conservaron los contenedores, redes, volúmenes y fecha de inicio. Contenedores originales comparados: 7.
+Backend y Nginx reconstruidos. GET / y GET /api/health devolvieron HTTP 200.
+Grafana sólo publicado en http://127.0.0.1:3001.
+SERVICE    STATUS    PORTS
+backend    Up 20 seconds (healthy)
+collector    Up 30 seconds    4317-4318/tcp, 55679/tcp
+firebase    Up 6 hours (healthy)    127.0.0.1:9199->9199/tcp, 127.0.0.1:4001->4000/tcp
+frontend    Up 11 seconds (healthy)    127.0.0.1:18084->8080/tcp
+grafana    Up 29 seconds    127.0.0.1:3001->3000/tcp
+loki    Up 28 seconds    3100/tcp
+postgres    Up 6 hours (healthy)    5432/tcp
+prometheus    Up 29 seconds    9090/tcp
+tempo    Up 29 seconds
+
+Verificación funcional habitual, exclusivamente con una solicitud anónima de lectura:
+Collector, Loki, Prometheus y Tempo operativos. Grafana verificó las tres fuentes y el dashboard.
+GET /api/tasks devolvió HTTP 401 UNAUTHENTICATED y produjo un contador HTTP, un log Loki y una traza Tempo.
+request_id 586dfde0-4c91-47ea-9f0e-77def9786c4f; trace_id 0c99f282fbfe6852cec7d8060735533e

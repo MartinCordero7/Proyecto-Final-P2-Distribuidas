@@ -1,0 +1,20 @@
+Pila temporal securetask-p2-acid-validation. Grafana local en 13001.
+Collector, Loki, Prometheus y Tempo devolvieron HTTP 200 en sus comprobaciones de disponibilidad.
+En la prueba de PostgreSQL, la respuesta HTTP 503 se correlacionó con Loki y Tempo. El servicio recuperado devolvió la tarea confirmada sin cambios.
+Grafana: dashboard, PromQL, tres fuentes de datos y vínculo Loki → Tempo verificados.
+Continuidad de negocio sin collector: HTTP 201
+Continuidad de negocio sin loki: HTTP 201
+Continuidad de negocio sin prometheus: HTTP 201
+Continuidad de negocio sin tempo: HTTP 201
+Continuidad de negocio sin grafana: HTTP 201
+Fuentes y dashboard después de recrear Grafana. Señales consultables después de reiniciar almacenes.
+SERVICE      STATUS                   PORTS
+backend      Up 5 minutes (healthy)
+collector    Up About a minute        4317-4318/tcp, 55679/tcp
+firebase     Up 6 minutes (healthy)   127.0.0.1:9299->9299/tcp, 127.0.0.1:4002->4000/tcp
+frontend     Up 7 minutes (healthy)   127.0.0.1:18085->8080/tcp
+grafana      Up About a minute        127.0.0.1:13001->3000/tcp
+loki         Up About a minute        3100/tcp
+postgres     Up 2 minutes (healthy)   127.0.0.1:15434->5432/tcp
+prometheus   Up About a minute        9090/tcp
+tempo        Up About a minute

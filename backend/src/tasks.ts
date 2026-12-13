@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { HttpError, missing } from './errors.js';
 import { createTask, taskId, updateTask } from './task-input.js';
 import type { PersonalTaskRepository, TaskHistoryReader, TaskReader, TaskWriter } from './task-repository-contract.js';
+import { taskOperation, versionConflict } from './telemetry/business.js';
 
 // SOLID - SRP: Define el contrato HTTP de tareas. Delega la validación y
 // la persistencia para que sus reglas puedan cambiar en sus propios módulos.
@@ -35,18 +36,24 @@ export function registerTaskReads(router: Router, tasks: TaskReader) {
 export function registerTaskWrites(router: Router, tasks: TaskWriter) {
   router.post('/', async (req, res) => {
     const task = await tasks.create(res.locals.identity.uid, createTask.parse(req.body));
+    taskOperation('create');
     res.status(201).location(`/api/tasks/${task.id}`).json({ data: task });
   });
   router.patch('/:id', async (req, res) => {
-    const result = await tasks.update(res.locals.identity.uid, taskId.parse(req.params.id), updateTask.parse(req.body));
+    const id = taskId.parse(req.params.id);
+    const patch = updateTask.parse(req.body);
+    const result = await tasks.update(res.locals.identity.uid, id, patch);
     if (result.kind === 'missing') throw missing();
     if (result.kind === 'conflict') {
+      versionConflict();
       throw new HttpError(409, 'TASK_VERSION_CONFLICT', 'La tarea fue modificada por otra operación. Carga la versión actual.');
     }
+    if (result.task.version !== patch.version) taskOperation('update');
     res.json({ data: result.task });
   });
   router.delete('/:id', async (req, res) => {
     if (!await tasks.remove(res.locals.identity.uid, taskId.parse(req.params.id))) throw missing();
+    taskOperation('delete');
     res.sendStatus(204);
   });
 }

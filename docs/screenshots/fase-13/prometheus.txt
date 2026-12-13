@@ -1,0 +1,7 @@
+Pila desechable, node scripts/test-observability.mjs --outages.
+Scrape de collector:9464 en estado up. Contadores comparados contra los valores iniciales.
+El histograma en segundos tuvo buckets y cuatro observaciones PATCH adicionales.
+Las consultas GET con diferentes UUID conservaron la plantilla /api/tasks/:id y las mismas etiquetas de control.
+PromQL: sum by (result) (increase(securetask_transactions_total[5m]))
+PromQL: histogram_quantile(0.95, sum by (le) (rate(securetask_http_request_duration_seconds_bucket[1m])))
+MET-CP01–09 incrementos observados {"http400":1,"http409":1,"durations":4,"commits":1,"rollbacks":1,"conflicts":1,"dependency":3,"stateChanges":1}

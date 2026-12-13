@@ -1,6 +1,8 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { DependencyFailure } from './dependency-failure.js';
+import { dependencyFailure, requestRejection } from './telemetry/business.js';
+import { logEvent } from './telemetry/logging.js';
 
 export class HttpError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
@@ -21,6 +23,7 @@ const bodyErrorTypes = new Set([
 export const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   if (res.headersSent) return next(new Error('Falló una respuesta ya iniciada.'));
   if (error instanceof ZodError) {
+    requestRejection('invalid_input');
     res.status(400).json({
       error: {
         code: 'INVALID_INPUT',
@@ -34,18 +37,24 @@ export const handleError: ErrorRequestHandler = (error: unknown, _req, res, next
     return;
   }
   if (error instanceof HttpError) {
-    if (error.status === 401) res.set('WWW-Authenticate', 'Bearer');
+    if (error.status === 401) {
+      requestRejection('unauthenticated');
+      res.set('WWW-Authenticate', 'Bearer');
+    }
+    if (error.status === 403) requestRejection('forbidden');
+    if (error.status === 400) requestRejection('invalid_input');
     res.status(error.status).json({ error: { code: error.code, message: error.message } });
     return;
   }
   if (error && typeof error === 'object' && 'type' in error &&
       typeof error.type === 'string' && bodyErrorTypes.has(error.type)) {
+    requestRejection('invalid_input');
     res.status(400).json({ error: { code: 'INVALID_BODY', message: 'El cuerpo JSON es inválido o supera el límite.' } });
     return;
   }
   if (error instanceof DependencyFailure) {
     // Nunca se registra la causa cruda: puede incluir SQL, datos de conexión o mensajes del SDK.
-    console.error('Falló una dependencia.', error.dependency, error.reason);
+    dependencyFailure(error.dependency, error.reason);
     if (error.reason === 'unavailable') {
       res.status(503).json({
         error: { code: 'DEPENDENCY_UNAVAILABLE', message: 'El servicio no está disponible temporalmente. Vuelve a intentarlo.' },
@@ -53,7 +62,7 @@ export const handleError: ErrorRequestHandler = (error: unknown, _req, res, next
       return;
     }
   } else {
-    console.error('Error interno atendiendo una solicitud.');
+    logEvent('error', 'http.unexpected_error', { status: 500 });
   }
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'No se pudo completar la operación.' } });
 };

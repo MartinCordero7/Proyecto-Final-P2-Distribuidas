@@ -1,0 +1,8 @@
+Pila desechable, node scripts/test-observability.mjs --outages.
+GET /api/traces/<trace_id> en Tempo. La búsqueda TraceQL { name = "task.update" } devolvió resultados.
+El span HTTP tiene por padre el ID W3C de la solicitud. task.update tiene por padre el span HTTP.
+Cada span SQL transaccional tiene por padre task.update. También se recuperó la traza de HTTP 503.
+Se verificó el mismo trace_id en Loki y Tempo y la ausencia del marcador sintético en el documento de traza.
+TRA-CP01–09 HTTP 200 ce4c8f082f2f1587cd33c5b0ff0f31e9 firebase.verify_token, postgresql.connect, postgresql.BEGIN, postgresql.SELECT, postgresql.UPDATE, postgresql.INSERT, postgresql.COMMIT, task.update, PATCH /api/tasks/:id
+TRA-CP01–09 HTTP 500 cd922fc5468951d08af7f58b3d4efd2a firebase.verify_token, postgresql.connect, postgresql.BEGIN, postgresql.SELECT, postgresql.UPDATE, postgresql.INSERT, postgresql.ROLLBACK, task.update, PATCH /api/tasks/:id
+Evidencia de exploración: trace_id=ce4c8f082f2f1587cd33c5b0ff0f31e9 request_id=b05289c7-f4d9-4072-af49-2151b519091a

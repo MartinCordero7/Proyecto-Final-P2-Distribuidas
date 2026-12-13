@@ -1,5 +1,6 @@
+import { SpanKind } from '@opentelemetry/api';
 import type { Pool, PoolClient } from 'pg';
-import { classifyPostgresError, connectPostgres, readPostgres, writePostgres } from './postgres.js';
+import { classifyPostgresError, connectPostgres, queryPostgres, readPostgres, writePostgres } from './postgres.js';
 import { changedTaskFields } from './task-changes.js';
 import { taskFilterStrategies } from './task-filter-strategies.js';
 import { composeTaskFilters, type TaskFilterValues } from './task-filters.js';
@@ -7,6 +8,7 @@ import type { CreateTaskInput, UpdateTaskInput } from './task-input.js';
 import type {
   AdminTaskReader, PersonalTaskRepository, Task, TaskHistoryEvent, TaskHistoryReader, TaskStatusReader, TaskUpdateResult,
 } from './task-repository-contract.js';
+import { observedOperation, taskOperation, transactionFinished, transactionResult } from './telemetry/business.js';
 
 const taskColumns = 'id, owner_uid AS "ownerUid", title, description, status, priority, created_at AS "createdAt", updated_at AS "updatedAt", version';
 
@@ -41,28 +43,41 @@ export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, 
   }
 
   async update(ownerUid: string, id: string, patch: UpdateTaskInput): Promise<TaskUpdateResult> {
+    return observedOperation('task.update', SpanKind.INTERNAL, () => this.updateTransaction(ownerUid, id, patch));
+  }
+
+  private async updateTransaction(ownerUid: string, id: string, patch: UpdateTaskInput): Promise<TaskUpdateResult> {
     const client = await connectPostgres(this.db);
     let discard = false;
+    let began = false;
     let outcome: 'safe' | 'uncertain' = 'safe';
+    let updated: Awaited<ReturnType<typeof updateOwnedTask>>;
     try {
       // ACID - ATOMICIDAD: BEGIN, actualización, historial y COMMIT usan el mismo cliente.
-      await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
-      const result = await updateOwnedTask(client, ownerUid, id, patch);
+      await queryPostgres(client, 'BEGIN ISOLATION LEVEL READ COMMITTED');
+      began = true;
+      updated = await updateOwnedTask(client, ownerUid, id, patch);
       // ACID - DURABILIDAD: se responde después de COMMIT. PostgreSQL conserva los cambios con su WAL y volumen.
       outcome = 'uncertain';
-      await client.query('COMMIT');
-      return result;
+      await queryPostgres(client, 'COMMIT');
     } catch (error) {
       // ACID - ATOMICIDAD: ROLLBACK revierte ambas escrituras. Si falla, descarta el cliente.
       try {
-        await client.query('ROLLBACK');
+        await queryPostgres(client, 'ROLLBACK');
       } catch {
         discard = true;
       }
+      const result = transactionResult(began, outcome === 'uncertain', !discard);
+      if (result) transactionFinished(result);
       throw classifyPostgresError(error, outcome);
     } finally {
       client.release(discard);
     }
+    if (updated.result.kind === 'ok' && updated.result.task.version !== patch.version) {
+      transactionFinished('committed');
+      if (updated.stateChanged) taskOperation('change_state');
+    }
+    return updated.result;
   }
 
   async listHistory(ownerUid: string, id: string): Promise<TaskHistoryEvent[] | undefined> {
@@ -129,18 +144,18 @@ export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, 
 
 async function updateOwnedTask(
   client: PoolClient, ownerUid: string, id: string, patch: UpdateTaskInput,
-): Promise<TaskUpdateResult> {
+): Promise<{ result: TaskUpdateResult; stateChanged?: boolean }> {
   // ACID - AISLAMIENTO: bloquea la fila propia antes de leer estado y versión.
   // En READ COMMITTED, quien esperaba el bloqueo compara la última versión confirmada.
-  const { rows: [current] } = await client.query<Task>(
+  const { rows: [current] } = await queryPostgres<Task>(client,
     `SELECT ${taskColumns} FROM tasks WHERE owner_uid = $1 AND id = $2 FOR UPDATE`, [ownerUid, id],
   );
-  if (!current) return { kind: 'missing' };
-  if (current.version !== patch.version) return { kind: 'conflict' };
+  if (!current) return { result: { kind: 'missing' } };
+  if (current.version !== patch.version) return { result: { kind: 'conflict' } };
   const changes = changedTaskFields(current, patch);
-  if (!changes) return { kind: 'ok', task: current };
+  if (!changes) return { result: { kind: 'ok', task: current } };
 
-  const { rows: [task] } = await client.query<Task>(
+  const { rows: [task] } = await queryPostgres<Task>(client,
     `UPDATE tasks
      SET title = $4, description = $5, status = $6, priority = $7,
          version = version + 1, updated_at = clock_timestamp()
@@ -150,11 +165,12 @@ async function updateOwnedTask(
   if (!task) throw new Error('La tarea bloqueada no se pudo actualizar.');
 
   // ACID - CONSISTENCIA: el actor es el propietario autenticado y el evento usa la versión devuelta por UPDATE.
-  if (current.status !== task.status) {
-    await client.query(
+  const stateChanged = current.status !== task.status;
+  if (stateChanged) {
+    await queryPostgres(client,
       'INSERT INTO task_history (task_id, previous_status, new_status, changed_by, task_version) VALUES ($1,$2,$3,$4,$5)',
       [task.id, current.status, task.status, ownerUid, task.version],
     );
   }
-  return { kind: 'ok', task };
+  return { result: { kind: 'ok', task }, stateChanged };
 }

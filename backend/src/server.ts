@@ -4,10 +4,13 @@ import { firebaseAuthBoundary, initializeFirebase } from './firebase.js';
 import { migrate } from './migrate.js';
 import { readPostgres } from './postgres.js';
 import { TaskRepository } from './task-repository.js';
+import { dependencyFailure, observeRuntime } from './telemetry/business.js';
+import { logEvent } from './telemetry/logging.js';
+import { shutdownTelemetry } from './telemetry/setup.js';
 
 // Una excepción fatal se informa sin mostrar su contenido y termina el proceso.
 process.on('uncaughtException', () => {
-  console.error('Fallo fatal del proceso de la API.');
+  logEvent('fatal', 'server.fatal');
   process.exit(1);
 });
 
@@ -21,13 +24,13 @@ const db = new pg.Pool({
   connectionTimeoutMillis: 5000,
   statement_timeout: 10000,
 });
-db.on('error', () => console.error('Se interrumpió una conexión inactiva de PostgreSQL.'));
+db.on('error', () => dependencyFailure('postgresql', 'idle_connection'));
 
 async function closePool() {
   try {
     await db.end();
   } catch {
-    console.error('No se pudo cerrar el pool de PostgreSQL.');
+    logEvent('error', 'server.pool_close_failed');
     process.exitCode = 1;
   }
 }
@@ -39,6 +42,7 @@ async function start() {
     throw new Error('APP_ORIGIN debe ser un origen HTTP o HTTPS sin ruta.');
   }
   await migrate(db);
+  observeRuntime(db);
   const port = Number(process.env.PORT ?? 3000);
   // SOLID - DIP: El arranque resuelve los contratos de Express con un
   // repositorio conectado al pool existente y una instancia de Firebase Admin.
@@ -55,14 +59,17 @@ async function start() {
     origin,
     behindProxy: process.env.BEHIND_PROXY === 'true',
   });
-  const server = app.listen(port, '0.0.0.0', () => console.log(`API SecureTask en el puerto ${port}.`));
+  const server = app.listen(port, '0.0.0.0', () => logEvent('info', 'server.started'));
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.once(signal, () => server.close(() => void closePool()));
+    process.once(signal, () => {
+      logEvent('info', 'server.stopping');
+      server.close(() => { void Promise.allSettled([closePool(), shutdownTelemetry()]); });
+    });
   }
 }
 
 start().catch(async () => {
-  console.error('No se pudo iniciar la API. Revisa Firebase, APP_ORIGIN y la conexión o migración de PostgreSQL.');
+  logEvent('fatal', 'server.start_failed');
   process.exitCode = 1;
-  await closePool();
+  await Promise.allSettled([closePool(), shutdownTelemetry()]);
 });

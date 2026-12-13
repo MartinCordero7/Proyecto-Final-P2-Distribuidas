@@ -18,4 +18,4 @@ RUN npm ci --workspace @securetask/backend --omit=dev --no-audit && npm cache cl
 COPY --from=build /app/backend/dist backend/dist
 COPY backend/migrations backend/migrations
 USER node
-CMD ["node", "backend/dist/src/server.js"]
+CMD ["node", "backend/dist/src/entry.js"]

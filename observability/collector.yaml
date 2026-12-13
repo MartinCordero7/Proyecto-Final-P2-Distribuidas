@@ -1,0 +1,61 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 160
+    spike_limit_mib: 32
+  transform/privacy:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - keep_keys(attributes, ["http.request.method", "http.route", "http.response.status_code", "transaction.result"])
+    log_statements:
+      - context: log
+        statements:
+          - keep_keys(attributes, [])
+  batch:
+    timeout: 1s
+    send_batch_size: 64
+    send_batch_max_size: 128
+
+exporters:
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+    timeout: 3s
+    sending_queue: { queue_size: 12 }
+    retry_on_failure: { max_elapsed_time: 12s, initial_interval: 1s, max_interval: 4s }
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls: { insecure: true }
+    timeout: 3s
+    sending_queue: { queue_size: 12 }
+    retry_on_failure: { max_elapsed_time: 12s, initial_interval: 1s, max_interval: 4s }
+  prometheus:
+    endpoint: 0.0.0.0:9464
+    metric_expiration: 25s
+
+service:
+  extensions: [health_check]
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/privacy, batch]
+      exporters: [otlphttp/loki]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/privacy, batch]
+      exporters: [otlp/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]

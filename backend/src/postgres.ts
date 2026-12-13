@@ -1,5 +1,7 @@
-import type { Pool, QueryResultRow } from 'pg';
+import { SpanKind } from '@opentelemetry/api';
+import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { DependencyFailure, errorCause, errorCode, isTransientNetworkCode } from './dependency-failure.js';
+import { observedOperation } from './telemetry/business.js';
 
 // La API abre el puerto después de migrar. En ejecución, Docker puede retirar del DNS el servicio ya comprobado.
 const unavailableCodes = new Set(['08000', '08001', '08003', '08006', '53300', '57P01', '57P02', '57P03', 'ENOTFOUND']);
@@ -21,7 +23,7 @@ export async function readPostgres<Row extends QueryResultRow>(
   pool: Pick<Pool, 'query'>, statement: string, values?: unknown[],
 ) {
   try {
-    return await pool.query<Row>(statement, values);
+    return await queryPostgres<Row>(pool, statement, values);
   } catch (error) {
     throw classifyPostgresError(error, 'safe');
   }
@@ -29,7 +31,7 @@ export async function readPostgres<Row extends QueryResultRow>(
 
 export async function connectPostgres(pool: Pick<Pool, 'connect'>) {
   try {
-    return await pool.connect();
+    return await observedOperation('postgresql.connect', SpanKind.CLIENT, () => pool.connect());
   } catch (error) {
     throw classifyPostgresError(error, 'safe');
   }
@@ -41,11 +43,19 @@ export async function writePostgres<Row extends QueryResultRow>(
   const client = await connectPostgres(pool);
   let discard = false;
   try {
-    return await client.query<Row>(statement, values);
+    return await queryPostgres<Row>(client, statement, values);
   } catch (error) {
     discard = true;
     throw classifyPostgresError(error, 'uncertain');
   } finally {
     client.release(discard);
   }
+}
+
+export function queryPostgres<Row extends QueryResultRow>(
+  connection: Pick<Pool | PoolClient, 'query'>, statement: string, values?: unknown[],
+) {
+  const verb = /^(SELECT|WITH|INSERT|UPDATE|DELETE|BEGIN|COMMIT|ROLLBACK)\b/i.exec(statement.trimStart())?.[1].toUpperCase();
+  const operation = verb === 'WITH' ? 'SELECT' : verb ?? 'QUERY';
+  return observedOperation('postgresql.' + operation, SpanKind.CLIENT, () => connection.query<Row>(statement, values));
 }

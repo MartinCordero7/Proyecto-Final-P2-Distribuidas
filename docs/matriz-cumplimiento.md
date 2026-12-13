@@ -14,10 +14,10 @@ Estado tras la Fase 11. La [auditoría técnica de la Fase 01](auditoria-tecnica
 | ACID · Aislamiento mediante un escenario práctico | 01 y 09 | Cumplido para actualizaciones concurrentes sobre la misma versión bajo READ COMMITTED. ACID-003 cerrado. Se observó un 200, un 409 y un evento por ronda. [Evidencia](screenshots/fase-09/aislamiento.txt) |
 | ACID · Durabilidad mediante un escenario práctico | 01 y 10 | Cumplido para transacciones confirmadas en el volumen conservado. ACID-004 cerrado. SQL y API comparados tras reinicio, recreación e interrupción del servicio. [Evidencia](screenshots/fase-10/durabilidad.txt) |
 | Manejo adecuado de excepciones | 01 y 11 | Cumplido en los escenarios evaluados. EXC-001 a EXC-003 cerrados. Clasificación, respuestas seguras, rollback y recuperación reproducidos. [Implementación y límites](excepciones.md) |
-| Observabilidad · Logs | 01 y 12 | Parcial. Consola y proxy con registros. Estructura segura y correlación pendientes. OBS-001. [Diagnóstico](observabilidad.md) |
-| Observabilidad · Métricas | 01 y 13 | No demostradas. Las estadísticas administrativas son datos de negocio. OBS-002. [Diagnóstico](observabilidad.md) |
-| Observabilidad · Trazas | 01 y 14 | No demostradas. Instrumentación y propagación pendientes. OBS-003. [Diagnóstico](observabilidad.md) |
-| Observabilidad · Integración de las tres señales | 01 y 15 | No demostrada. Propuesta de perfil opcional con una ruta por señal. OBS-003 y DOCKER-002. [Diseño](observabilidad.md) |
+| Observabilidad · Logs | 01 y 12 | Demostrada. JSON local y real en Loki, correlación y redacción comprobadas. OBS-001 cerrado. [Evidencia](screenshots/fase-12/loki-y-redaccion.txt) |
+| Observabilidad · Métricas | 01 y 13 | Demostrada. Incrementos, histograma y cardinalidad comprobados en Prometheus. OBS-002 cerrado. [Evidencia](screenshots/fase-13/prometheus.txt) |
+| Observabilidad · Trazas | 01 y 14 | Demostrada en la API y sus spans de cliente. W3C, Tempo y vínculo con los logs comprobados. OBS-003 cerrado. [Evidencia](screenshots/fase-14/tempo.txt) |
+| Observabilidad · Integración de las tres señales | 01 y 15 | Demostrada. Perfil opcional, dashboard aprovisionado, consultas y continuidad de negocio verificados. [Evidencia](screenshots/fase-15/integracion.txt) |
 | Autenticación y sesiones | 00, 01 y 16 | Registro, inicio, cierre y recuperación comprobados en Auth Emulator. Modo real de SecureTask 2.0 pendiente de verificación. AUTH-001. [Auditoría](auditoria-tecnica.md#autenticación-y-autorización) |
 | Protección de recursos y roles USER y ADMIN | 00, 01 y 16 | CP11–CP14 aprobadas en emulador. Casos de fallo parcial de revocación pendientes. AUTH-002. [Auditoría](auditoria-tecnica.md#autenticación-y-autorización) |
 | Docker | 00, 01 y 17 | Arranque, salud y aislamiento emulados verificados. Ajustes de disponibilidad y mínimo privilegio pendientes. DOCKER-001 y DOCKER-003. [Auditoría](auditoria-tecnica.md#docker-e-infraestructura) |

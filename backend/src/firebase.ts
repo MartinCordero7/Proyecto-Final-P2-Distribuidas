@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { cert, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { SpanKind } from '@opentelemetry/api';
 import type { AdminAccountReader, TokenVerifier, UserLister } from './auth-contract.js';
 import { DependencyFailure, errorCause, errorCode, isTransientNetworkCode } from './dependency-failure.js';
+import { observedOperation } from './telemetry/business.js';
 
 type ApiAuth = TokenVerifier & AdminAccountReader & UserLister;
 
@@ -12,9 +14,12 @@ export function firebaseAuthBoundary(auth: ApiAuth, emulatorHost?: string): ApiA
   // Compose retira el nombre del emulador de su DNS durante una parada.
   const composeEmulator = /^firebase:[0-9]+$/.test(emulatorHost ?? '');
   return {
-    verifyIdToken: (token, checkRevoked) => callFirebase(() => auth.verifyIdToken(token, checkRevoked), composeEmulator),
-    getUser: uid => callFirebase(() => auth.getUser(uid), composeEmulator),
-    listUsers: (limit, cursor) => callFirebase(() => auth.listUsers(limit, cursor), composeEmulator),
+    verifyIdToken: (token, checkRevoked) => observedOperation('firebase.verify_token', SpanKind.CLIENT,
+      () => callFirebase(() => auth.verifyIdToken(token, checkRevoked), composeEmulator)),
+    getUser: uid => observedOperation('firebase.lookup_user', SpanKind.CLIENT,
+      () => callFirebase(() => auth.getUser(uid), composeEmulator)),
+    listUsers: (limit, cursor) => observedOperation('firebase.list_users', SpanKind.CLIENT,
+      () => callFirebase(() => auth.listUsers(limit, cursor), composeEmulator)),
   };
 }
 

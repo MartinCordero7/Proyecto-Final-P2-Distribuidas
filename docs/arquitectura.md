@@ -39,6 +39,10 @@ El chequeo HTTP de Docker sigue alcanzando `/api/health`. El adaptador inyectado
 
 El middleware central de Express entrega el contrato HTTP. Las fronteras PostgreSQL y Firebase identifican fallos de dependencia sin pasar sus mensajes al cliente. El compromiso de versión, la validación y el control por propietario conservan sus respuestas. Salud devuelve HTTP 503 si se reconoce indisponibilidad PostgreSQL y 500 cuando el fallo es inesperado. [Flujo de manejo de excepciones](excepciones.md)
 
+## Observabilidad
+
+El punto de entrada registra los proveedores OpenTelemetry antes de cargar Express. Los eventos HTTP, del repositorio y de los adaptadores usan el contexto activo. Pino registra JSON local y, cuando se activa el perfil, también envía los registros por OTLP. Collector, Loki, Prometheus, Tempo y Grafana pertenecen a la pila opcional. [Diagramas y flujo de señales](observabilidad.md#arquitectura-y-versiones)
+
 ## Modelo de datos de tareas e historial
 
 ```mermaid

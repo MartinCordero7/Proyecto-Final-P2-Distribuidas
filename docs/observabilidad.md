@@ -1,78 +1,171 @@
-# Diagnóstico y propuesta de observabilidad
+# Observabilidad de SecureTask 2.0
 
-## Estado actual
+Las fases 12 a 15 comparten la infraestructura y conservan criterios y evidencias individuales. La Fase 01 encontró texto disperso en consola, estadísticas de negocio sin indicadores operativos y solicitudes sin trazabilidad. [Auditoría](auditoria-tecnica.md#observabilidad)
 
-| Pilar | Evidencia | Brecha |
+## Arquitectura y versiones
+
+| Herramienta | Versión | Función y fuente oficial |
 | --- | --- | --- |
-| Logs | Express escribe texto a stdout al escuchar y a stderr cuando falla una solicitud, una conexión inactiva o el arranque. La CLI emite mensajes de resultado del cambio de rol. Firebase Emulator arranca con verbosidad `QUIET`. Se observaron en Nginx el formato de acceso `main` y el nivel `notice` para errores. Docker seleccionó el controlador `local` en la pila temporal. [Backend, líneas 16–36](../backend/src/server.ts#L16) · [Error HTTP, líneas 35–36](../backend/src/errors.ts#L35) · [CLI, líneas 11–17](../backend/scripts/admin-role.ts#L11) · [Firebase, línea 19](../firebase/Dockerfile#L19) · [Evidencia de ejecución](screenshots/fase-01/verificacion-entorno.txt) | Logs parciales. Sin estructura común, identificador de solicitud, taxonomía de eventos ni correlación entre capas. |
-| Métricas | `/api/health` comprueba PostgreSQL con `SELECT 1`. `/api/admin/stats` obtiene recuentos de negocio de usuarios y estados de tareas. El limitador utiliza un contador local para aplicar 429. [Salud y limitador, líneas 44–54](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/app.ts#L44) · [Estadísticas, líneas 18–26 y 87–89](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/app.ts#L18) · [Agregación de tareas, líneas 89–95](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/tasks.ts#L89) | Métricas operativas no demostradas. El código carece de series para volumen HTTP, latencia, fallos, operaciones de tareas, resultados de Auth y confirmaciones o rollbacks. |
-| Trazas | Nginx reenvía host, IP y protocolo. El backend llama a Firebase y a PostgreSQL con sus SDK. El repositorio y el cliente HTTP carecen de instrumentación, spans, identificadores de traza y manejo explícito de contexto. [Proxy, líneas 12–19](../frontend/nginx.conf#L12) · [Verificación y guard, líneas 33–56](../backend/src/auth.ts#L33) · [Acceso a datos, líneas 39–96](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/tasks.ts#L39) · [Cliente, líneas 33–60](../frontend/src/api.ts#L33) | Trazas no demostradas. La propagación efectiva entre capas todavía debe instrumentarse y verificarse. |
+| Pino | 10.3.1 | JSON local y un destino OTLP para el mismo registro. [Release](https://github.com/pinojs/pino/releases/tag/v10.3.1) |
+| OpenTelemetry para Node.js | API 1.9.0, SDK estables 2.2.0, logs y exportadores HTTP 0.207.0 | Proveedores de trazas, métricas y logs coordinados y compatibles con Node 24. [Release coordinada](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental%2Fv0.207.0) |
+| Collector contrib | 0.138.0 | Recibe OTLP/HTTP, limita memoria, depura atributos y enruta señales. [Release](https://github.com/open-telemetry/opentelemetry-collector-contrib/releases/tag/v0.138.0) |
+| Loki | 3.6.7 | Recibe logs OTLP nativos y ofrece LogQL. [Release](https://github.com/grafana/loki/releases/tag/v3.6.7) · [Ingesta OTLP](https://grafana.com/docs/loki/latest/send-data/otel/) |
+| Prometheus | 3.5.1 | Recopila métricas del Collector y conserva series locales. [Release](https://github.com/prometheus/prometheus/releases/tag/v3.5.1) |
+| Tempo | 2.9.0 | Recibe OTLP/gRPC y ofrece búsqueda de trazas. [Release](https://github.com/grafana/tempo/releases/tag/v2.9.0) |
+| Grafana | 12.4.1 | Aprovisiona fuentes de datos y dashboard. [Release](https://github.com/grafana/grafana/releases/tag/v12.4.1) |
 
-El formato observado en Nginx incluye línea de solicitud, dirección remota, referrer y user agent. Una URL con argumentos, como un cursor administrativo, puede acabar en el registro de acceso. El formato observado carece de un campo de autorización o de cuerpo. Evitar introducir esos campos al centralizar registros y reducir los identificadores de cliente al mínimo operativo. El escaneo de código y manifiestos se hizo sobre archivos versionados. La evidencia de ejecución recoge directivas, no registros con datos de usuarios.
+```mermaid
+flowchart LR
+  Browser[Navegador] --> Nginx[Nginx y React]
+  Nginx --> API[API Express]
+  API --> Db[(PostgreSQL)]
+  API --> Firebase[Firebase Authentication]
+  API -. OTLP HTTP .-> Collector[Collector opcional]
+  Collector --> Loki[(Loki)]
+  Prometheus[(Prometheus)] -->|Scrape| Collector
+  Collector --> Tempo[(Tempo)]
+  Grafana[Grafana en loopback] --> Loki
+  Grafana --> Prometheus
+  Grafana --> Tempo
+```
 
-El lockfile ya incluye OpenTelemetry transitivamente por paquetes de Firebase y de pruebas, y Winston por Firebase Tools. La API y la SPA propias carecen de inicialización de esas bibliotecas y de exportadores configurados para sus solicitudes. En la Fase 14, revisar los rangos y versiones transitivas con `npm ls` para evitar inicializar SDK duplicados. [OpenTelemetry en el lockfile](../package-lock.json#L1979) · [Winston en Firebase Tools](../package-lock.json#L5780) · [Entrada de la SPA](../frontend/src/main.tsx#L1) · [Entrada de la API](../backend/src/server.ts#L1)
+Grafana se conecta a la red interna de telemetría y a la red de aplicación para publicar su UI en loopback. Los almacenes y Collector no publican puertos en el host. Express inicia aunque los receptores estén caídos. [Compose](../compose.observability.yaml) · [Collector](../observability/collector.yaml) · [Entrada](../backend/src/entry.ts)
 
-## Integración futura
+[Diagrama de arquitectura editable](screenshots/fase-15/arquitectura-observabilidad.drawio) · [Diagrama de secuencia editable](screenshots/fase-15/flujo-senales.drawio)
 
-| Componente evaluado | Función en la propuesta |
+```mermaid
+sequenceDiagram
+  participant N as Nginx
+  participant API as Express
+  participant SQL as PostgreSQL
+  participant O as Collector
+  participant G as Almacenes de observabilidad
+  N->>API: PATCH y traceparent opcional
+  API->>SQL: BEGIN, bloqueo, UPDATE e historial
+  SQL-->>API: COMMIT o error
+  API-->>N: HTTP y X-Request-ID
+  API-->>O: Lotes OTLP fuera del ciclo HTTP
+  O-->>G: Logs a Loki y trazas a Tempo
+  G->>O: Prometheus recopila métricas
+```
+
+## Fase 12 · Logs
+
+Pino serializa `timestamp`, `level`, `service`, `environment`, `event`, `message` y campos acotados de contexto. `request_id` proviene del servidor y se devuelve como `X-Request-ID`. `trace_id` y `span_id` proceden de OpenTelemetry. El log HTTP incluye método, plantilla, código y duración en milisegundos. [Logger y transporte](../backend/src/telemetry/logging.ts)
+
+| Evento | Nivel y momento |
 | --- | --- |
-| Pino | Un único emisor JSON para Express. Registra inicio, final HTTP, fallos de dependencias y resultados de operaciones relevantes. Depurar con lista de campos permitidos y reglas de redacción antes de exportar. [Redacción de Pino](https://github.com/pinojs/pino/blob/main/docs/redaction.md) |
-| OpenTelemetry SDK | Instrumentar HTTP, Express y `pg` con versiones compatibles con Node 24 y ESM, inicializando antes de importar la aplicación. Agregar spans de Firebase Admin y de la operación de tareas cuando aporten contexto que la instrumentación automática no vea. Un mismo SDK para trazas y métricas. [OpenTelemetry para Node.js](https://opentelemetry.io/docs/languages/js/getting-started/nodejs/) |
-| OpenTelemetry Collector | Un Collector local recibe OTLP, filtra atributos, agrupa y enruta las tres señales. Configurar límites de memoria, colas y reintentos acotados. Enviar logs de Pino por un único transporte OTLP en la integración. Conservar salida local de diagnóstico con rotación y evitar recolectar otra vez el mismo stdout. [Collector](https://opentelemetry.io/docs/collector/) · [Transporte OTLP de Pino](https://github.com/pinojs/pino-opentelemetry-transport) |
-| Grafana Loki | Persistir logs de la API recibidos por OTLP HTTP desde el Collector. Usar etiquetas estables de servicio y entorno. Mantener `trace_id` y `request_id` como campos consultables, sin convertirlos en etiquetas indexadas. [Ingesta de logs OTLP en Loki](https://grafana.com/docs/loki/latest/send-data/otel/) |
-| Prometheus | Almacenar y consultar métricas mediante un único scrape al exportador Prometheus del Collector. Evitar dos rutas de ingesta para las mismas series y mantener `/metrics` en la red interna. [Exportador Prometheus del Collector](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/prometheusexporter/README.md) |
-| Grafana Tempo | Persistir y consultar trazas con un despliegue monolítico local para la demostración. Recibir OTLP solo desde el Collector. [Despliegue de Tempo](https://grafana.com/docs/tempo/latest/set-up-for-tracing/setup-tempo/deploy/) |
-| Grafana | Un único tablero para latencia, resultados y fallos, con búsqueda en Loki y Tempo a partir del mismo identificador de traza. Importar fuentes de datos reproducibles y reservar la UI para loopback. [Fuentes de ingesta del ecosistema Grafana](https://grafana.com/docs/opentelemetry/ingest/) |
+| `server.started`, `server.stopping` | `info` para el ciclo del proceso |
+| `server.start_failed`, `server.fatal`, `server.pool_close_failed` | `fatal` para fallos fatales, `error` si falla el cierre del pool |
+| `http.request` | `info` al terminar, `warn` en 4xx o corte de conexión, `error` en 5xx. Se omite la salud exitosa |
+| `http.validation_failed`, `auth.rejected`, `auth.forbidden` | `warn` al rechazar |
+| `http.unexpected_error` | `error` en fallos inesperados |
+| `task.created`, `task.updated`, `task.deleted`, `task.state_changed` | `info` tras éxito de la operación |
+| `task.version_conflict` | `warn` al rechazar una edición obsoleta |
+| `transaction.finished` | `info` tras COMMIT, `warn` en rollback verificado o resultado incierto |
+| `dependency.failed` | `warn` por indisponibilidad, `error` por fallo interno clasificado |
 
-Anclar la correlación en el span de entrada del backend y validar la propagación W3C `traceparent` en el límite de confianza. Conservar un identificador de solicitud propio para soporte, junto a `trace_id` y `span_id` en logs cuando haya span activo. Evitar nombres o datos de cuentas, IP en la aplicación, tokens, cookies, cuerpos, parámetros SQL y URL completas. Un span cliente mide tiempo y resultado al contactar Firebase y PostgreSQL. La trazabilidad interna de Firebase administrado queda fuera del control de SecureTask. El doble registro de la misma consulta vía spans automáticos y manuales se evita usando spans manuales para la operación o la transacción, y automáticos para las llamadas SQL. [Propagación de contexto](https://opentelemetry.io/docs/concepts/context-propagation/) · [Convenciones de spans de bases de datos](https://opentelemetry.io/docs/specs/semconv/db/database-spans/)
+`LOG_LEVEL` admite `debug`, `info`, `warn`, `error`, `fatal` y `silent`. La lista permitida y los mensajes fijos excluyen estructuras anidadas, cabeceras, cuerpos, excepciones privadas y valores SQL. Loki indexa servicio y entorno. Los IDs quedan en el cuerpo JSON. Nginx omite su log de acceso de `/api` para evitar guardar URLs crudas. [Nginx](../frontend/nginx.conf) · [Loki](../observability/loki.yaml)
 
-### Métricas y pruebas previstas
+## Fase 13 · Métricas
 
-| Señal | Medición propuesta | Criterio |
-| --- | --- | --- |
-| HTTP | Contador por método, plantilla de ruta y código o clase, e histograma de duración como fuente del p95 y de la tasa de error. Separar o excluir salud de vistas de negocio. | Tráfico de prueba controlado cambia el contador, registra latencia y distingue un 400, 401 o 403 de un fallo inesperado. |
-| Tareas | Contador por operación y resultado final. Usar una categoría de conflicto cuando exista control de versión. | Una operación exitosa y un rechazo conocidos incrementan sus series exactamente una vez. |
-| Autenticación | Contador por resultado y causa acotada, por ejemplo `missing`, `rejected` o `provider_unavailable`. | Una solicitud válida y una rechazada se distinguen sin identificar a sus usuarios. |
-| Transacciones | Contador al confirmar o revertir efectivamente una transacción del caso de negocio, y un resultado separado si el desenlace no se puede determinar. | El éxito y el rollback de Fase 07 dejan incrementos coherentes con lo persistido. |
+Prometheus consulta el Collector cada cinco segundos. Las etiquetas de ruta usan plantillas como `/api/tasks/:id` o `unmatched`. Los contadores son acumulativos por proceso. Para comparar ventanas se utilizan `increase` y `rate`, que contemplan reinicios.
 
-Usar etiquetas acotadas. Para rutas dinámicas, registrar la plantilla del router, como `/api/tasks/:id`, y reservar una categoría fija si no hay coincidencia. IDs y mensajes libres quedan fuera de las etiquetas. [Convenciones de métricas HTTP de OpenTelemetry](https://opentelemetry.io/docs/specs/semconv/http/http-metrics/)
+| Serie en Prometheus | Tipo, unidad y etiquetas operativas |
+| --- | --- |
+| `securetask_http_requests_total` y `securetask_http_errors_total` | Contadores HTTP y errores 4xx/5xx, `method`, `route`, `status`. `0` representa conexión cerrada antes de terminar |
+| `securetask_http_active_requests` | Gauge de solicitudes en curso |
+| `securetask_http_request_duration_seconds_bucket`, `_count`, `_sum` | Histograma en segundos, `method`, `route`, `status`. Límites de 5 ms a 10 s y `+Inf` |
+| `securetask_task_operations_total` | Contador por `operation` con `create`, `update`, `delete`, `change_state` |
+| `securetask_transactions_total` | Contador por `result` con `committed`, `rolled_back`, `unknown` |
+| `securetask_version_conflicts_total` | Contador de conflictos de edición |
+| `securetask_rejections_total` | Contador por `result` con `invalid_input`, `unauthenticated`, `forbidden` |
+| `securetask_dependency_failures_total` | Contador por `dependency` y `reason` |
+| `securetask_backend_available` | Gauge 1 al exportar desde el backend. `up` corresponde al scrape del Collector y `/api/health` verifica PostgreSQL |
+| `securetask_process_memory_bytes` | RSS del backend en bytes |
+| `securetask_postgres_pool` | Conexiones `active`, `idle` y operaciones `waiting` según `pg.Pool` |
 
-### Alcance Docker y costes previstos
+[HTTP](../backend/src/telemetry/http.ts) · [Negocio y pool](../backend/src/telemetry/business.ts) · [Prometheus](../observability/prometheus.yaml)
 
-En Fase 15, activar los servicios con un archivo Compose adicional y un perfil `observability`. Agregar al backend una conexión de telemetría mediante el override, manteniendo la red privada existente de PostgreSQL. Collector OTLP en 4318 interno, exportador para scrape en 9464, Prometheus en 9090, Loki en 3100 y puertos de consulta/ingesta de Tempo internos. Proponer `127.0.0.1:13000` para Grafana, previa verificación de puertos. El uso diario y las pruebas deben funcionar con el perfil apagado y ante una interrupción del Collector. [Perfiles de Docker Compose](https://docs.docker.com/compose/how-tos/profiles/)
+## Fase 14 · Trazas
 
-La muestra de la Fase 01 situó el entorno habitual alrededor de 0,2 GiB en conjunto, con ~132 MiB para Firebase Emulator en ese instante. Para dimensionar el perfil futuro, reservar inicialmente **1,2–2,5 GiB de RAM adicional y 2–5 GiB de disco** como estimación de arranque de laboratorio. Medir el consumo real con una carga de demostración y ajustar antes de la defensa. Usar retención corta de 24–72 h donde sea apropiado, almacenamiento local dedicado para Prometheus, Loki y Tempo, y límites de volumen o rotación según el componente. Elegir una única réplica por servicio y un intervalo de scrape moderado, por ejemplo 15–30 s. Estas cifras describen un presupuesto de planificación. [Medición de la pila actual](screenshots/fase-01/verificacion-entorno.txt)
+La instrumentación explícita funciona en middleware Express, el repositorio y los límites de cliente de PostgreSQL y Firebase Admin. Los nombres incluyen método y plantilla HTTP, `task.update`, adquisición de conexión PostgreSQL, verbos SQL y operaciones controladas del SDK Firebase. Los spans de cliente representan el trabajo percibido desde la API. Nginx transmite `traceparent`. La instrumentación está en el backend y no se atribuyen spans propios al navegador, Nginx, PostgreSQL o Firebase.
 
-### Secuencia de aceptación
+Se acepta `traceparent` W3C v00 validado. El contexto continúa a través de promesas. El muestreo es completo para el laboratorio. Los HTTP 4xx conservan su código sin marcar el span servidor como error interno. Los spans de cliente documentan fallos sin serializar excepciones. Collector conserva método, plantilla, código HTTP y resultado transaccional. [Middleware](../backend/src/telemetry/http.ts) · [PostgreSQL](../backend/src/postgres.ts) · [Firebase](../backend/src/firebase.ts) · [Transacción](../backend/src/task-repository.ts)
 
-- **12 · Logs.** Probar creación, rechazo y fallo interno. Los eventos muestran identificador, ruta, duración, estado, nivel y causa acotada. Una revisión de campos comprueba la redacción de información sensible.
-- **13 · Métricas.** Medir una carga controlada y comparar deltas con el resultado del caso de tareas y los intentos de autenticación.
-- **14 · Trazas.** Capturar una solicitud con un span HTTP y spans de Auth y SQL relacionados. Probar estados de error y atributos depurados.
-- **15 · Integración.** Elegir una solicitud de demostración, localizar su log y su traza, y ubicar el cambio de métricas en la misma ventana. Verificar operación con perfil apagado y consumo durante la demo.
+## Fase 15 · Grafana, consultas y correlación
 
-## Propuesta integrada tras la Fase 11
+El dashboard **SecureTask 2.0 — Observabilidad** se aprovisiona automáticamente. En Explore, el campo derivado **Traza en Tempo** extrae `trace_id` del JSON de Loki y abre esa traza. Las métricas permiten acotar el periodo por ruta, estado o resultado y localizar su evento en Loki. Esta navegación desde métricas es manual. [Fuentes](../observability/grafana/provisioning/datasources/securetask.yaml) · [Dashboard y consultas](../observability/grafana/dashboards/securetask.json)
 
-La siguiente sesión puede implementar las fases 12 a 15 de forma conjunta, con pruebas y evidencias independientes. La clasificación de excepciones ya provee categorías internas acotadas para distinguir indisponibilidad, restricción y aborto. El contrato público y las garantías de acceso y transacción son los mismos con el perfil de observabilidad encendido o apagado.
+```promql
+sum by (status) (rate(securetask_http_requests_total{route!="/api/health"}[1m]))
+histogram_quantile(0.95, sum by (le) (rate(securetask_http_request_duration_seconds_bucket{route!="/api/health"}[1m])))
+sum by (result) (increase(securetask_transactions_total[5m]))
+sum(increase(securetask_version_conflicts_total[5m]))
+```
 
-### Arquitectura y recursos
+```logql
+{service_name="securetask-api"} | json | event="task.version_conflict"
+{service_name="securetask-api"} | json | event="transaction.finished" | result="rolled_back"
+```
 
-Pino serializa los logs de la API y añade contexto activo de OpenTelemetry. Un transporte OTLP para Pino lleva esos logs a un único Collector. El SDK envía trazas y métricas por OTLP HTTP al mismo Collector. Este enruta logs a Loki, trazas a Tempo y expone las métricas para scrape de Prometheus. Grafana consulta los tres repositorios. Usar el transporte directo de Pino permite operar con Docker Desktop sin montar el socket Docker ni los archivos de logs del anfitrión. La salida a consola queda disponible para diagnóstico local. [Configuración del Collector](https://opentelemetry.io/docs/collector/configuration/) · [OTLP en Loki](https://grafana.com/docs/loki/latest/send-data/otel/)
+```traceql
+{ name = "task.update" }
+```
 
-| Servicio | Puerto propuesto en red interna | Persistencia prevista |
-| --- | --- | --- |
-| Collector contrib | 4318 OTLP HTTP y 9464 métricas de scrape | Operación en memoria con lotes y colas acotados para la demostración. Evaluar cola persistente si una prueba posterior la justifica. |
-| Loki monolítico | 3100 HTTP, incluida ingesta OTLP | Volumen dedicado de datos, retención corta. |
-| Prometheus | 9090 HTTP | Volumen TSDB dedicado, scrape de 15–30 s y retención corta. |
-| Tempo monolítico | 4317 OTLP gRPC y 3200 para consultas | Volumen local para WAL y bloques de trazas. |
-| Grafana | 3000 interno, publicación propuesta en `127.0.0.1:13000` | Volumen dedicado para estado local. Fuentes y dashboards provisionados desde archivos reproducibles. |
+## Operación y defensa
 
-Comprobar disponibilidad del puerto 13000 antes del despliegue. Mantener las redes y volúmenes de PostgreSQL y Firebase y agregar una red interna de telemetría desde un override Compose con perfil opcional. Como presupuesto inicial, reservar **1,2–2,5 GiB adicionales de RAM y 2–5 GiB de disco** basándose en la hipótesis de laboratorio de esta propuesta. Validar el presupuesto con `docker stats --no-stream` y ocupación con y sin carga. Una alternativa reducida entrega logs por stdout, métricas de Prometheus y trazas depuradas por Collector con exportación de diagnóstico. Esa alternativa sirve para verificar instrumentación en recursos limitados. El perfil completo permite demostrar persistencia y correlación en Grafana. [Configuración de Prometheus](https://prometheus.io/docs/prometheus/latest/configuration/configuration/) · [Configuración de Tempo](https://grafana.com/docs/tempo/latest/configuration/)
+Para ejecutar sin observabilidad:
 
-### Instrumentación y taxonomía
+```powershell
+docker compose -f compose.yaml -f compose.emulator.yaml up -d --build
+```
 
-- **HTTP, Express y dependencias.** Revisar compatibilidad ESM y Node 24. Inicializar un SDK único antes de cargar Express, `pg` y los clientes HTTP. Elegir las instrumentaciones acotadas de HTTP, Express y PostgreSQL y exportadores OTLP para métricas y trazas. Medir llamadas Firebase mediante spans de cliente que reflejen la operación, incluso cuando el SDK use una biblioteca propia de transporte. Evitar duplicar spans SQL o de red. Normalizar rutas a plantillas y filtrar sentencias, parámetros, cuerpos, cookies, cabeceras y URL completas.
-- **Resultados de negocio.** Contar `committed` solo después de COMMIT, `rolled_back` después de ROLLBACK efectivo, `unknown` si el resultado queda incierto y `conflict` para 409. Medir cada intento lógico una sola vez. Registrar tanto la ruta administrativa como los fallos de autenticación por resultado de baja cardinalidad. Limitar atributos a servicio, entorno, operación, método, plantilla HTTP, estado y categoría de error.
-- **Correlación y privacidad.** Propagar el contexto W3C en los límites de confianza y validar los identificadores entrantes. Conservar `trace_id` y `span_id` como campos de log y contexto de traza. Los IDs de usuarios, tareas y solicitudes quedan fuera de las etiquetas métricas y de las etiquetas indexadas de Loki. Pino aplica una lista permitida con redacción antes de exportar y Collector filtra atributos no autorizados como segunda barrera.
-- **Dashboards y ensayos.** Crear paneles de tráfico, p50/p95, fallos por categoría HTTP y por dependencia, y resultados de transacciones. Preparar enlaces de Grafana Explore desde Loki a Tempo y revisar exemplars si son compatibles. Generar una carga sintética pequeña con éxito, 400, 409, rollback y 503. Comparar tasas y deltas con los casos y rastrear una solicitud hasta sus spans de DB o Firebase. Comprobar redacción, reinicio de receptores, comportamiento al perder Collector, perfil apagado y consumo con el mismo tráfico.
+Para activar el perfil, conserva `.env` y crea la configuración local de Grafana solo si todavía no existe. El primer arranque inicializa la cuenta local con esos valores. El usuario predeterminado es `admin`.
 
-Para la defensa, ejecutar un cambio de estado y un conflicto desde la pila sintética. Mostrar en el dashboard el cambio de contador y la latencia, localizar el log por su identificador de traza y abrir la traza asociada. Completar con el ensayo de rollback o pérdida temporal de PostgreSQL y mostrar que el resultado coincide con la evidencia ACID y HTTP de las fases anteriores. Las herramientas y el perfil corresponden a la sesión posterior.
+```powershell
+New-Item -ItemType Directory -Force .local/observability | Out-Null
+if (-not (Test-Path .local/observability/habitual.env)) {
+  'GRAFANA_ADMIN_PASSWORD=' + [guid]::NewGuid().ToString('N') |
+    Set-Content -Encoding ascii .local/observability/habitual.env
+}
+docker compose --env-file .env --env-file .local/observability/habitual.env -f compose.yaml -f compose.emulator.yaml -f compose.observability.yaml --profile observability up -d --build
+```
+
+Abre [Grafana local](http://localhost:3001/d/securetask-observabilidad). Para desactivar el perfil sin borrar las señales:
+
+```powershell
+docker compose --env-file .env --env-file .local/observability/habitual.env -f compose.yaml -f compose.emulator.yaml -f compose.observability.yaml --profile observability stop grafana tempo prometheus loki collector
+docker compose -f compose.yaml -f compose.emulator.yaml up -d --no-deps backend
+```
+
+**Defensa de tres minutos.** Abre Grafana y crea una tarea sintética en la pila temporal. Cámbiala de estado y abre el historial. Muestra el contador de cambios confirmados y busca `task.state_changed` en Loki. Usa **Traza en Tempo** para localizar HTTP y los spans SQL. Muestra el conflicto 409 y su contador con el verificador. [Preparación de pruebas](pruebas.md)
+
+```powershell
+node scripts/test-observability.mjs
+# Incluye caídas controladas y recreación de Grafana.
+node scripts/test-observability.mjs --outages
+```
+
+## Retención y límites
+
+Loki y Tempo retienen datos durante 48 h. Prometheus retiene hasta 2 días y 512 MB. Los cuatro volúmenes son locales y las instancias únicas. Node usa un plazo de dos segundos por exportación, lotes de 64 y colas de 256 para logs y trazas. Collector limita memoria, reintentos y colas. Una caída prolongada puede perder señales. PostgreSQL conserva la persistencia de negocio.
+
+En reposo los cinco contenedores adicionales sumaron unos 411 MiB. Durante la regresión de navegador se observaron unos 416 MiB. Tempo concentró unos 191 MiB y el mayor porcentaje puntual de CPU fue de Loki, con 1,42 %. Los volúmenes temporales ocuparon aproximadamente 51 MiB tras el ensayo, principalmente Grafana. Son muestras puntuales del laboratorio. [Mediciones por contenedor](screenshots/fase-15/recursos.txt)
+
+## Resultados y evidencias
+
+| Fase | Verificación |
+| --- | --- |
+| 12 · Logs | Consulta de eventos JSON en Loki, COMMIT/ROLLBACK y redacción. [Salida y casos](screenshots/fase-12/loki-y-redaccion.txt) · [Explore](screenshots/fase-15/explore-loki.png) |
+| 13 · Métricas | Incrementos, histograma y etiquetas acotadas en Prometheus. [Consultas y deltas](screenshots/fase-13/prometheus.txt) |
+| 14 · Trazas | Trazas reales de commit, rollback y 503. Contexto W3C y el mismo trace_id en logs. [Spans y consultas](screenshots/fase-14/tempo.txt) · [Explore](screenshots/fase-15/explore-tempo.png) |
+| 15 · Grafana | Tres fuentes, paneles con señales y verificación tras recrear Grafana. [Dashboard](screenshots/fase-15/dashboard.png) · [ACID y excepciones](screenshots/fase-15/acid-y-excepciones.png) · [Fuentes](screenshots/fase-15/fuentes.png) · [Historial de la aplicación](screenshots/fase-15/aplicacion-historial.png) |
+
+Playwright aprobó 18/18 en ambos modos y Vitest 97/97 con PostgreSQL. El perfil temporal permitió crear tareas al detener cada servicio de observabilidad por separado. La pila habitual mantuvo las tres tareas y sus versiones, con el historial intacto y cuatro contenedores principales saludables. [Regresión](screenshots/fase-15/regresion.txt) · [Integración](screenshots/fase-15/integracion.txt) · [Despliegue](screenshots/fase-15/despliegue.txt)
+
+## Propuesta para las fases 16 y 17
+
+**Fase 16.** Repetir inicio de sesión, revocación, ADMIN/USER y acceso por propietario en el emulador. Acordar el proyecto, las cuentas de prueba y la autorización específica para operar sobre identidades o Custom Claims de Firebase real. Mantener la cuenta de servicio fuera de Git y documentar resultados por proveedor.
+
+**Fase 17.** Resolver DOCKER-003 con credenciales separadas para bootstrap, migración y ejecución. Conceder al rol ordinario conexión, uso de esquema y operaciones requeridas sobre tareas e historial. Comprobar permisos positivos y prohibición de DDL en una pila aislada. Verificar redes, arranque desde cero, volúmenes, reinicios y healthchecks con y sin observabilidad.
