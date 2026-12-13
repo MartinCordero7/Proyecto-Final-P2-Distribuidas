@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import type { Auth, DecodedIdToken } from 'firebase-admin/auth';
+import type { AdminAccountReader, TokenVerifier, VerifiedIdToken } from './auth-contract.js';
 import { forbidden, unauthenticated } from './errors.js';
 
 export type Role = 'USER' | 'ADMIN';
@@ -19,7 +19,7 @@ const rejectedTokens = new Set([
   'auth/id-token-revoked', 'auth/user-disabled', 'auth/user-not-found', 'auth/tenant-id-mismatch',
 ]);
 
-function identityFrom(token: DecodedIdToken): Identity {
+function identityFrom(token: VerifiedIdToken): Identity {
   return {
     uid: token.uid,
     email: token.email ?? null,
@@ -30,27 +30,27 @@ function identityFrom(token: DecodedIdToken): Identity {
   };
 }
 
-export function authenticate(auth: Pick<Auth, 'verifyIdToken'>): RequestHandler {
+export function authenticate(verifier: TokenVerifier): RequestHandler {
   return async (req, res, next) => {
     const match = /^Bearer ([^\s,]+)$/i.exec(req.get('Authorization') ?? '');
     if (!match) throw unauthenticated();
 
     try {
-      res.locals.identity = identityFrom(await auth.verifyIdToken(match[1], true));
+      res.locals.identity = identityFrom(await verifier.verifyIdToken(match[1], true));
     } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code && rejectedTokens.has(code)) throw unauthenticated();
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+      if (typeof code === 'string' && rejectedTokens.has(code)) throw unauthenticated();
       throw error;
     }
     next();
   };
 }
 
-export function requireAdmin(auth: Pick<Auth, 'getUser'>): RequestHandler {
+export function requireAdmin(accounts: AdminAccountReader): RequestHandler {
   return async (_req, res, next) => {
     const identity: Identity = res.locals.identity;
     if (identity.role !== 'ADMIN') throw forbidden();
-    const account = await auth.getUser(identity.uid);
+    const account = await accounts.getUser(identity.uid);
     if (account.disabled || roleFor(account.customClaims?.admin) !== 'ADMIN') throw forbidden();
     next();
   };

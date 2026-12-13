@@ -138,6 +138,8 @@ Seguimiento de la Fase 04. **SOLID-003 quedó cerrado** para las operaciones per
 
 Seguimiento de la Fase 05. **SOLID-004 quedó cerrado** para las rutas personales, las consultas ADMIN y el recuento de usuarios. Siete pruebas con dobles mínimos y comprobación estricta de firmas respaldan la segregación. SOLID-005 y DOCKER-003 siguen pendientes de sus fases asignadas. [Implementación y evidencia](solid.md#implementación-de-la-fase-05)
 
+Seguimiento de la Fase 06. **SOLID-005 quedó cerrado** para la composición de Express, la persistencia, la salud y la autenticación evaluadas. `server.ts` prepara las implementaciones y la app usa contratos propios. El montaje con dobles y la ejecución real local respaldan la evidencia. **DOCKER-003** conserva su estado pendiente para la Fase 17. [Implementación y evidencia](solid.md#implementación-de-la-fase-06)
+
 | ID y requisito | Evidencia e impacto | Prioridad y fase | Propuesta y criterio de aceptación |
 | --- | --- | --- | --- |
 | SOLID-001 · Responsabilidad única | `tasks.ts` reúne validación, SQL y HTTP. Cada cambio obliga a revisar límites ajenos al motivo del cambio. [Esquemas, repositorio y router, líneas 6–122](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/tasks.ts#L6) | Media · 02 | Dividir el módulo en router, esquemas y repositorio. Los tres conservan las respuestas y reglas de propiedad, y tienen un caso de prueba y un comentario que muestran el límite. |

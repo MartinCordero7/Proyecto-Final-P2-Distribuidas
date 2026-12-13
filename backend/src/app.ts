@@ -1,22 +1,34 @@
 import cors from 'cors';
 import express, { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import type { Auth } from 'firebase-admin/auth';
 import helmet from 'helmet';
-import type { Pool } from 'pg';
-import { adminStats, listAdminTasks, listAdminUsers, type UserLister } from './admin-handlers.js';
+import { adminStats, listAdminTasks, listAdminUsers } from './admin-handlers.js';
+import type { AdminAccountReader, TokenVerifier, UserLister } from './auth-contract.js';
 import { authenticate, requireAdmin } from './auth.js';
 import { handleError, HttpError, missing } from './errors.js';
-import { TaskRepository } from './task-repository.js';
+import type { AdminTaskReader, PersonalTaskRepository, TaskStatusReader } from './task-repository-contract.js';
 import { tasksRouter } from './tasks.js';
 
-type FirebaseAuth = Pick<Auth, 'verifyIdToken' | 'getUser'> & UserLister;
-type Dependencies = { db: Pick<Pool, 'query'>; auth: FirebaseAuth; origin: string; behindProxy?: boolean };
+export type AppDependencies = {
+  tasks: PersonalTaskRepository;
+  adminTasks: AdminTaskReader;
+  taskStatus: TaskStatusReader;
+  tokenVerifier: TokenVerifier;
+  adminAccounts: AdminAccountReader;
+  userLister: UserLister;
+  checkHealth: () => Promise<void>;
+  origin: string;
+  behindProxy?: boolean;
+};
+
 const pageSize = 25;
 
-export function createApp({ db, auth, origin, behindProxy = false }: Dependencies) {
+// SOLID - DIP: Express usa contratos de tareas, identidad y salud.
+// server.ts aporta las implementaciones concretas de PostgreSQL y Firebase.
+export function createApp({
+  tasks, adminTasks, taskStatus, tokenVerifier, adminAccounts, userLister, checkHealth, origin, behindProxy = false,
+}: AppDependencies) {
   const app = express();
-  const tasks = new TaskRepository(db);
   const api = Router();
   if (behindProxy) app.set('trust proxy', 1);
   app.use(helmet());
@@ -30,7 +42,7 @@ export function createApp({ db, auth, origin, behindProxy = false }: Dependencie
   });
   api.use(cors({ origin, methods: ['GET', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['Authorization', 'Content-Type'] }));
   api.get('/health', async (_req, res) => {
-    await db.query('SELECT 1');
+    await checkHealth();
     res.json({ data: { status: 'ok' } });
   });
   api.use(rateLimit({
@@ -40,16 +52,16 @@ export function createApp({ db, auth, origin, behindProxy = false }: Dependencie
     legacyHeaders: false,
     handler: (_req, _res, next) => next(new HttpError(429, 'RATE_LIMIT', 'Demasiadas solicitudes. Intenta en un minuto.')),
   }));
-  api.use(authenticate(auth));
+  api.use(authenticate(tokenVerifier));
   api.use(express.json({ limit: '16kb' }));
   api.get('/auth/me', (_req, res) => res.json({ data: res.locals.identity }));
   api.use('/tasks', tasksRouter(tasks));
 
   const admin = Router();
-  admin.use(requireAdmin(auth));
-  admin.get('/users', listAdminUsers(auth, pageSize));
-  admin.get('/tasks', listAdminTasks(tasks, pageSize));
-  admin.get('/stats', adminStats(tasks, auth));
+  admin.use(requireAdmin(adminAccounts));
+  admin.get('/users', listAdminUsers(userLister, pageSize));
+  admin.get('/tasks', listAdminTasks(adminTasks, pageSize));
+  admin.get('/stats', adminStats(taskStatus, userLister));
   api.use('/admin', admin);
   app.use(() => { throw missing(); });
   app.use(handleError);

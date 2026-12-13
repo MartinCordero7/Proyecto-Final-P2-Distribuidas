@@ -1,0 +1,11 @@
+# Validación consolidada de SOLID
+
+Alcance verificado al término de la Fase 06.
+
+| Hallazgo y estado | Problema inicial e implementación | Código y comentario académico | Prueba y evidencia | Límite |
+| --- | --- | --- | --- | --- |
+| SOLID-001 · SRP cerrado | HTTP, entradas y SQL compartían el mismo módulo. El router usa Zod y el repositorio desde módulos separados | `SOLID - SRP` en [tasksRouter](../../../backend/src/tasks.ts#L6), [esquemas](../../../backend/src/task-input.ts#L5) y [repositorio](../../../backend/src/task-repository.ts#L9) | Playwright verifica el contrato de POST, PATCH y DELETE. [Evidencia Fase 02](../fase-02/estructura-y-pruebas.txt) | Módulo de tareas |
+| SOLID-002 · OCP cerrado | Agregar un filtro cambiaba el procesamiento de la consulta. Se registran estrategias con SQL parametrizado | `SOLID - OCP` en [composeTaskFilters](../../../backend/src/task-filters.ts#L15) | Vitest prueba el compositor. Playwright verifica filtros, autorización y paginación. [Comparación de extensiones](../fase-03/etapas-ocp.txt) | Filtros del listado ADMIN |
+| SOLID-003 · LSP cerrado | El router dependía del repositorio concreto. El contrato personal fija propiedad, orden, ausencia y escritura | `SOLID - LSP` en [PersonalTaskRepository](../../../backend/src/task-repository-contract.ts#L31) y los dos adaptadores | LSP-CP01 a CP14 y LSP-HTTP01 en PostgreSQL y memoria. [Evidencia Fase 04](../fase-04/contrato-y-consumidor.txt) | Tareas personales. Durabilidad y operaciones ADMIN quedan fuera del contrato comparado |
+| SOLID-004 · ISP cerrado | Los consumidores recibían CRUD completo o acceso a Auth más amplio de lo necesario | `SOLID - ISP` en [registerTaskReads](../../../backend/src/tasks.ts#L15) y [countUsers](../../../backend/src/admin-handlers.ts#L11) | ISP-CP01 a CP07 usan dobles mínimos y comprueban las firmas. [Evidencia Fase 05](../fase-05/resultados-pruebas.txt) | Rutas y consultas evaluadas |
+| SOLID-005 · DIP cerrado | Express construía el repositorio y consultaba SQL. El arranque inyecta contratos propios y salud | `SOLID - DIP` en [createApp](../../../backend/src/app.ts#L26) y [server.ts](../../../backend/src/server.ts#L27) | DIP-CP01 a CP09 prueban el montaje alternativo. DIP-CP10 comprueba el arranque real local. [Evidencia Fase 06](../fase-06/resultados-pruebas.txt) | Composición del backend y capacidades inyectadas |

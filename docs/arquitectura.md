@@ -6,7 +6,8 @@
 | --- | --- |
 | React y Firebase Client SDK | Registro, inicio y cierre de sesión, recuperación, navegación y obtención del token de identidad. |
 | Nginx | Archivos del frontend, rutas de la aplicación React y proxy de `/api` al backend en la red Docker. |
-| Express y Firebase Admin SDK | Verificación de identidad y revocación, autorización, validación de entradas y API REST. |
+| Express | Montaje HTTP, middleware, autorización, validación de entradas y API REST. |
+| Adaptadores del backend | Firebase Admin verifica tokens y consulta perfiles y claims. El repositorio PostgreSQL ejecuta consultas de tareas. |
 | PostgreSQL | Tareas y registro de migraciones. Cada tarea conserva el UID del propietario. |
 | Firebase Authentication | Identidades, proveedores de acceso, sesiones y claims administrativos. |
 
@@ -24,9 +25,15 @@ Desde la Fase 02, `tasksRouter` recibe la solicitud y el UID autenticado, `task-
 
 Desde la Fase 03, el listado administrativo valida los filtros mediante el registro de estrategias y el repositorio compone condiciones parametrizadas. Con criterios activos, una sola sentencia calcula el total y la página de la misma selección filtrada. [Compositor](../backend/src/task-filters.ts#L17) · [Listado administrativo](../backend/src/task-repository.ts#L55)
 
-Desde la Fase 04, `tasksRouter` recibe el contrato de operaciones personales. `createApp` construye el repositorio PostgreSQL para alinear el CRUD con el listado y las estadísticas de administración en el mismo almacén. Las pruebas montan el mismo router con ese repositorio o con el adaptador en memoria. [Contrato personal](../backend/src/task-repository-contract.ts#L38) · [Composición](../backend/src/app.ts#L17) · [Prueba de sustitución](../backend/tests/task-repository-contract.test.ts#L130)
+Desde la Fase 04, `tasksRouter` recibe el contrato de operaciones personales. Las pruebas montan el mismo router con el repositorio PostgreSQL o con el adaptador en memoria. [Contrato personal](../backend/src/task-repository-contract.ts#L38) · [Prueba de sustitución](../backend/tests/task-repository-contract.test.ts#L130)
 
-Desde la Fase 05, las rutas personales se registran en el mismo router con capacidades de lectura y escritura separadas. `app.ts` monta el guard ADMIN y los handlers de `admin-handlers.ts` en el mismo proceso Express. Los listados de tareas y usuarios y el resumen reciben únicamente las operaciones que invocan. [Grupos de rutas](../backend/src/tasks.ts#L8) · [Capacidades ADMIN](../backend/src/admin-handlers.ts#L35) · [Guard y montaje](../backend/src/app.ts#L50)
+Desde la Fase 05, las rutas personales se registran en el mismo router con capacidades de lectura y escritura separadas. `app.ts` monta el guard ADMIN y los handlers de `admin-handlers.ts` en el mismo proceso Express. Los listados de tareas y usuarios y el resumen reciben únicamente las operaciones que invocan. [Grupos de rutas](../backend/src/tasks.ts#L8) · [Capacidades ADMIN](../backend/src/admin-handlers.ts#L24) · [Guard y montaje](../backend/src/app.ts#L61)
+
+## Punto de composición del backend
+
+En la Fase 06, `server.ts` crea `pg.Pool`, inicializa Firebase Admin y migra la base antes de escuchar. Luego construye `TaskRepository` y la función SQL de salud con ese pool. El mismo SDK satisface los contratos propios de verificación, consulta y listado. `createApp` recibe las capacidades mediante `AppDependencies` y las distribuye a los routers y guardias. Al terminar, `server.ts` cierra Express y el pool. [Diagrama editable de composición y dependencias](screenshots/fase-06/composicion-backend.drawio) · [Arranque](../backend/src/server.ts) · [Contratos](../backend/src/app.ts#L12)
+
+El chequeo HTTP de Docker sigue alcanzando `/api/health`. El adaptador inyectado ejecuta `SELECT 1` para comprobar PostgreSQL. El emulador de Firebase tiene su propio healthcheck. [Comprobación HTTP](../backend/src/app.ts#L44) · [Compose emulado](../compose.emulator.yaml#L50)
 
 ## Redes y modos
 

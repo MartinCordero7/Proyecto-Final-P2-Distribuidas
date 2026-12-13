@@ -1,6 +1,6 @@
 # Principios SOLID en SecureTask 2.0
 
-La [auditoría de la Fase 01](auditoria-tecnica.md) fijó el diagnóstico inicial. La Fase 02 demostró responsabilidad única en tareas, la Fase 03 comprobó abierto/cerrado en el listado administrativo y la Fase 04 demuestra sustitución en las operaciones personales. La Fase 05 especializa los contratos que consumen las rutas de tareas y las consultas ADMIN.
+La [auditoría de la Fase 01](auditoria-tecnica.md) fijó el diagnóstico inicial. Las fases 02 a 06 demuestran los cinco principios en los componentes evaluados. La [tabla consolidada](#validación-consolidada-y-defensa-solid) delimita el alcance de cada evidencia.
 
 ## S · Responsabilidad única — Cumplido en el módulo de tareas
 
@@ -22,7 +22,7 @@ backend/src/
 | `tasks.ts` | `tasksRouter` monta las cinco rutas personales, obtiene el UID de `res.locals.identity`, valida cuerpo e ID, delega al repositorio y responde. `missing()` y los errores de Zod siguen el middleware centralizado. El comentario SRP identifica el contrato HTTP y la delegación. [Router y comentario, líneas 6–32](../backend/src/tasks.ts#L6) |
 | `task-input.ts` | `createTask`, `updateTask`, `taskId` y `taskPageQuery` centralizan formatos, límites y valores predeterminados para tareas. Exporta los tipos de salida de Zod para persistencia. El comentario SRP identifica dónde cambiar una regla de entrada sin tocar HTTP ni SQL para un cambio de formato compatible. [Esquemas y comentario, líneas 3–27](../backend/src/task-input.ts#L3) |
 | `task-repository.ts` | `TaskRepository` concentra el SQL parametrizado, alias de filas, operaciones personales, listado y recuento global. Los tipos de entrada se importan solo en compilación. El comentario SRP identifica el límite de persistencia, separado de solicitudes y respuestas. [Repositorio y comentario, líneas 17–77](../backend/src/task-repository.ts#L17) |
-| `app.ts` | En esta fase mantenía el ensamblado de Express y declaraba los handlers administrativos, que compartían el repositorio. La Fase 05 movió esos handlers y sus validaciones a `admin-handlers.ts`. [Composición actual](../backend/src/app.ts#L17) · [Handlers actuales](../backend/src/admin-handlers.ts#L35) |
+| `app.ts` | En esta fase mantenía el ensamblado de Express y declaraba los handlers administrativos, que compartían el repositorio. La Fase 05 movió esos handlers y sus validaciones a `admin-handlers.ts`. [Montaje HTTP actual](../backend/src/app.ts#L28) · [Handlers actuales](../backend/src/admin-handlers.ts#L24) |
 
 Se conservaron los predicados de propietario, el orden y la paginación, el recuento administrativo, los defaults de Zod, los estados HTTP y las envolturas de respuesta. El caso de uso actual conecta validación, identidad y una llamada de persistencia. Una capa de servicio adicional duplicaría esa coordinación sin aportar una política propia.
 
@@ -45,7 +45,7 @@ En la defensa, muestra dónde cambia cada parte. Ajustar el recorte o un límite
 
 ### Implementación de la Fase 03
 
-Cada `TaskFilterStrategy` declara el nombre de su parámetro, un esquema Zod y una columna fija de la aplicación. `taskFilterShape` incorpora al esquema estricto los parámetros registrados como opcionales. `composeTaskFilters` recorre el registro, une las condiciones con `AND` y devuelve el fragmento SQL y los valores en estructuras separadas. El comentario `SOLID - OCP` identifica ese compositor como el componente estable. El router sigue a cargo de HTTP, el esquema valida la consulta y el repositorio ejecuta SQL, de acuerdo con SRP. [Contrato y compositor](../backend/src/task-filters.ts#L3) · [Registro](../backend/src/task-filter-strategies.ts#L5) · [Validación](../backend/src/task-input.ts#L23) · [Handler actual](../backend/src/admin-handlers.ts#L61)
+Cada `TaskFilterStrategy` declara el nombre de su parámetro, un esquema Zod y una columna fija de la aplicación. `taskFilterShape` incorpora al esquema estricto los parámetros registrados como opcionales. `composeTaskFilters` recorre el registro, une las condiciones con `AND` y devuelve el fragmento SQL y los valores en estructuras separadas. El comentario `SOLID - OCP` identifica ese compositor como el componente estable. El router sigue a cargo de HTTP, el esquema valida la consulta y el repositorio ejecuta SQL, de acuerdo con SRP. [Contrato y compositor](../backend/src/task-filters.ts#L3) · [Registro](../backend/src/task-filter-strategies.ts#L5) · [Validación](../backend/src/task-input.ts#L23) · [Handler actual](../backend/src/admin-handlers.ts#L50)
 
 | Etapa | Cambios | Resultado |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ Las [capturas y pruebas](pruebas.md#fase-03--filtros-administrativos-extensibles
 
 ### Implementación de la Fase 04
 
-`PersonalTaskRepository` define las cinco operaciones que usa `tasksRouter`. PostgreSQL implementa el contrato con las consultas existentes y se sigue construyendo en `createApp`. `InMemoryTaskRepository` usa un `Map`, ordena sus filas y devuelve copias independientes mediante `structuredClone`. El router recibe el contrato en su firma e invoca los mismos handlers con ambas implementaciones. Los comentarios `SOLID - LSP` en el contrato y los dos adaptadores identifican estas invariantes. [Contrato](../backend/src/task-repository-contract.ts#L30) · [PostgreSQL](../backend/src/task-repository.ts#L9) · [Memoria](../backend/tests/support/in-memory-task-repository.ts#L5) · [Router](../backend/src/tasks.ts#L8) · [Composición habitual](../backend/src/app.ts#L17)
+`PersonalTaskRepository` define las cinco operaciones que usa `tasksRouter`. PostgreSQL implementa el contrato con las consultas existentes y desde la Fase 06 se construye en `server.ts`. `InMemoryTaskRepository` usa un `Map`, ordena sus filas y devuelve copias independientes mediante `structuredClone`. El router recibe el contrato en su firma e invoca los mismos handlers con ambas implementaciones. Los comentarios `SOLID - LSP` en el contrato y los dos adaptadores identifican estas invariantes. [Contrato](../backend/src/task-repository-contract.ts#L30) · [PostgreSQL](../backend/src/task-repository.ts#L9) · [Memoria](../backend/tests/support/in-memory-task-repository.ts#L5) · [Router](../backend/src/tasks.ts#L8) · [Composición habitual](../backend/src/server.ts#L27)
 
 | Operación | Comportamiento compartido |
 | --- | --- |
@@ -103,12 +103,12 @@ La [preparación exacta de PostgreSQL y el comando](pruebas.md#reproducir-la-sui
 En la referencia `a2735e43`, las rutas personales ya dependían de `PersonalTaskRepository` gracias a LSP. Cada handler capturaba sus cinco operaciones aunque los GET solo leían y las mutaciones solo escribían. Los handlers ADMIN capturaban el repositorio concreto completo. `countUsers` y el listado de usuarios recibían un tipo Firebase con `verifyIdToken` y `getUser` además de `listUsers`. Los dos guards ya consumían un método cada uno. [Matriz de consumidores, operaciones disponibles, utilizadas y sobrantes](screenshots/fase-05/matriz-consumidores.md)
 
 - `TaskReader` y `TaskWriter` delimitan las operaciones de los dos grupos de rutas personales. `tasksRouter` usa la composición `PersonalTaskRepository` para montarlos en un único router. El mismo repositorio PostgreSQL y el adaptador en memoria siguen satisfaciendo ese contrato personal. [Contratos](../backend/src/task-repository-contract.ts#L15) · [Consumidores HTTP](../backend/src/tasks.ts#L8)
-- `AdminTaskReader` expone `listSystem`. `TaskStatusReader` expone `countByStatus`. Cada consulta recibe su capacidad y `createApp` conserva el montaje detrás de `requireAdmin`. Los filtros parametrizados, totales y paginación permanecen en el repositorio existente. [Handlers ADMIN](../backend/src/admin-handlers.ts#L61) · [Montaje de las rutas](../backend/src/app.ts#L50)
-- `UserLister` conserva los argumentos de `Auth.listUsers`, el cursor de respuesta y los campos que usa el listado. `countUsers` suma los tamaños de página, pide lotes de 1000 y avanza con `pageToken`. Los dobles de ISP-CP03 a ISP-CP05 implementan solo `listUsers` y cubren una página, varias y cero usuarios. [Contrato y recuento](../backend/src/admin-handlers.ts#L14) · [Pruebas](../backend/tests/isp.test.ts)
+- `AdminTaskReader` expone `listSystem`. `TaskStatusReader` expone `countByStatus`. Cada consulta recibe su capacidad y `createApp` conserva el montaje detrás de `requireAdmin`. Los filtros parametrizados, totales y paginación permanecen en el repositorio existente. [Handlers ADMIN](../backend/src/admin-handlers.ts#L50) · [Montaje de las rutas](../backend/src/app.ts#L61)
+- `UserLister` conserva los argumentos de `Auth.listUsers`, el cursor de respuesta y los campos que usa el listado. `countUsers` suma los tamaños de página, pide lotes de 1000 y avanza con `pageToken`. Los dobles de ISP-CP03 a ISP-CP05 implementan solo `listUsers` y cubren una página, varias y cero usuarios. [Contrato](../backend/src/auth-contract.ts#L30) · [Recuento](../backend/src/admin-handlers.ts#L13) · [Pruebas](../backend/tests/isp.test.ts)
 
 Los comentarios `SOLID - ISP` señalan las capacidades de lectura y escritura en `tasks.ts` y las consultas de Firebase y PostgreSQL en `admin-handlers.ts`. ISP-CP07 usa igualdad estricta de tipos para comprobar las operaciones accesibles en las firmas de producción. Las pruebas HTTP con dobles ejercitan esos consumidores. La autenticación, los roles, el aislamiento por propietario y la persistencia se verifican aparte en la regresión. [Resultados de la Fase 05](pruebas.md#fase-05--segregación-de-interfaces)
 
-**Límites.** El montaje completo de tareas requiere ambas capacidades. El recuento comparte la forma de página con el listado administrativo y su coste sigue dependiendo del número de páginas. La sustitución LSP abarca el contrato personal. `createApp` todavía compone el repositorio concreto y la comprobación de salud usa el driver SQL.
+**Límites.** El montaje completo de tareas requiere ambas capacidades. El recuento comparte la forma de página con el listado administrativo y su coste sigue dependiendo del número de páginas. La sustitución LSP abarca el contrato personal.
 
 ### Demostración ISP de un minuto
 
@@ -116,12 +116,41 @@ Los comentarios `SOLID - ISP` señalan las capacidades de lectura y escritura en
 2. **15–40 s.** Muestra `UserLister` y ejecuta `npm.cmd test -- backend/tests/isp.test.ts -t countUsers --reporter=verbose`. Señala el doble de un método, el cursor de la segunda página y el total esperado.
 3. **40–60 s.** Abre `registerTaskReads` y `registerTaskWrites`. Explica que el primero recibe `list` y `read`, y el segundo recibe las tres mutaciones. La comprobación estática confirma que las firmas solo exponen esas operaciones. [Comandos completos](pruebas.md#reproducir-las-pruebas-de-isp)
 
-## D · Inversión de dependencias — Parcialmente cumplido
+## D · Inversión de dependencias — Cumplido en la composición y los consumidores evaluados
 
-Los routers, guards y consultas ADMIN contienen la política HTTP de alto nivel. `server.ts` construye `pg.Pool`, inicializa Firebase y ya los pasa como argumentos a `createApp`. La app aún importa y construye `TaskRepository` y ejecuta `SELECT 1` con el driver. Los guards reciben capacidades pequeñas de Firebase, cuyas firmas aún usan tipos del SDK. [Composición](../backend/src/server.ts#L6) · [Dependencias de Express](../backend/src/app.ts#L13) · [Identidad](../backend/src/auth.ts#L22)
+### Implementación de la Fase 06
 
-### Propuesta para la Fase 06
+En `1f26ac3`, `server.ts` ya inyectaba el pool y el SDK. `createApp` todavía importaba y construía `TaskRepository` y ejecutaba `SELECT 1`. Los guards y el listado tenían firmas derivadas del SDK. [Matriz antes y después](screenshots/fase-06/matriz-dependencias.md)
 
-1. Mover `new TaskRepository(db)` a `server.ts`, junto a las conexiones actuales, e inyectar en `createApp` las capacidades de tareas existentes. Inyectar también una función de salud que ejecute `SELECT 1` desde el punto de composición.
-2. Definir capacidades propias de verificación de identidad, consulta de rol y listado compatibles con los usos actuales. Revisar qué campos de token y metadata consumen `auth.ts` y `admin-handlers.ts`, y adaptar el SDK en el borde cuando sea necesario. Conservar la comprobación de revocación, la consulta del permiso vigente y la traducción de errores.
-3. Montar la app completa con dobles propios y comprobar salud, protección, CRUD y ADMIN. Repetir la suite LSP, Playwright y CP15 con la composición Docker habitual. En defensa, comparar qué importa `createApp` con qué construye `server.ts` y ejecutar un caso HTTP con dependencias inyectadas mediante composición manual.
+`AppDependencies` agrupa el CRUD personal, las consultas ADMIN separadas, tres capacidades de identidad y una función de salud. `createApp` monta Express, distribuye cada capacidad a su consumidor y conserva el middleware de errores. `server.ts` construye un solo repositorio con el pool que ya usa el migrador, inyecta una función que ejecuta `SELECT 1` y conecta una sola instancia de Firebase Admin con `TokenVerifier`, `AdminAccountReader` y `UserLister`. El SDK satisface los tipos de la aplicación sin adaptadores de traducción adicionales. Los comentarios `SOLID - DIP` identifican el consumo en la fábrica y la construcción en el arranque. [Contrato y Express](../backend/src/app.ts#L12) · [Composición](../backend/src/server.ts#L27) · [Contratos de autenticación](../backend/src/auth-contract.ts)
+
+El verificador solicita control de revocación y el guard ADMIN contrasta el permiso vigente. Salud responde 200 con `data.status: ok` si la función completa y 500 genérico si falla. La prueba de montaje alternativo usa el repositorio en memoria, dobles de cada capacidad y la app Express completa. DIP-CP01 a DIP-CP09 verifican ese montaje. DIP-CP10 usa el proceso real en Compose con PostgreSQL y Auth Emulator. [Pruebas HTTP](../backend/tests/http.test.ts) · [Resultados](screenshots/fase-06/resultados-pruebas.txt)
+
+**Límites.** Los contratos de identidad reflejan los datos y los errores que consumen los guards, incluidos los códigos de Firebase que hoy se traducen a 401. La salud de la API comprueba PostgreSQL. La autenticación del proveedor se verificó con el emulador. Las migraciones, el SDK y el driver permanecen en infraestructura.
+
+## Validación consolidada y defensa SOLID
+
+La [tabla consolidada](screenshots/fase-06/solid-consolidado.md) reúne el estado de SOLID-001 a SOLID-005, el problema inicial, las funciones y comentarios académicos, las pruebas y el límite de cada evidencia.
+
+### Recorrido de tres minutos
+
+Prepara las pestañas de código y deja completada la suite PostgreSQL de LSP. Usa sus resultados para mostrar ambas implementaciones dentro del tiempo de exposición.
+
+| Tiempo | Qué mostrar y decir | Comando o evidencia |
+| --- | --- | --- |
+| 0:00–0:30 · SRP | Sigue un PATCH desde `registerTaskWrites` a `updateTask` de Zod y `TaskRepository.update`. Cada módulo concentra un motivo de cambio | En la pila de pruebas, `npm.cmd run test:e2e -- tests/e2e/tasks.spec.ts -g SRP` |
+| 0:30–1:00 · OCP | Muestra `taskFilterStrategies` y `composeTaskFilters`. La prioridad se registró con la misma lógica que el estado | `npm.cmd test -- backend/tests/task-filters.test.ts` |
+| 1:00–1:30 · LSP | Abre `PersonalTaskRepository`, compara PostgreSQL con memoria y señala el mismo resultado funcional del router | `npm.cmd test -- backend/tests/task-repository-contract.test.ts --reporter=verbose` con [PostgreSQL temporal preparado](pruebas.md#reproducir-la-suite-con-ambos-adaptadores) |
+| 1:30–2:00 · ISP | Abre `countUsers` y `UserLister`. El doble aporta un solo método y el recuento sigue el cursor | `npm.cmd test -- backend/tests/isp.test.ts -t countUsers` |
+| 2:00–3:00 · DIP | Abre `server.ts` y señala el pool, el SDK, el repositorio y la función de salud. Pasa a `AppDependencies` y muestra los dobles de `http.test.ts` y el CRUD en memoria montado con Express | `npm.cmd test -- backend/tests/http.test.ts -t DIP --reporter=verbose` |
+
+Los comandos que escriben datos usan [una pila temporal](pruebas.md#fase-06--inversión-de-dependencias). La defensa y la evidencia describen los componentes revisados.
+
+## Propuesta para la Fase 07 · Atomicidad
+
+`tasks` tiene una clave UUID, UID del propietario, estado y fechas. `TaskRepository.update` usa hoy un solo `UPDATE` parametrizado con el UID autenticado y el ID. Para demostrar atomicidad de negocio, registrar una transición de estado y la actualización asociada en la misma transacción. [Esquema](../backend/migrations/001_tasks.sql#L1) · [Actualización actual](../backend/src/task-repository.ts#L39)
+
+1. Proponer `task_history` con ID de evento, FK `task_id`, estado anterior, estado nuevo, UID del actor y fecha del evento. Con `ON DELETE CASCADE`, el historial acompaña a la tarea durante su vida y se elimina con ella, preservando el borrado físico. Registrar solo transiciones efectivas. Mantener los estados permitidos por el esquema y evitar copias de títulos o descripciones.
+2. Mantener el contrato de actualización personal y resolver la transacción dentro del adaptador PostgreSQL, con un cliente obtenido del pool. Usar `BEGIN`, leer la tarea del propietario con bloqueo de fila para obtener su estado anterior, ejecutar el parche y, si cambió el estado, insertar el evento con el mismo cliente. Confirmar con `COMMIT`. Al fallar, intentar `ROLLBACK`, conservar el fallo original y devolver o descartar el cliente en `finally` según el resultado de la limpieza. Una tarea ajena o ausente conserva el resultado previsto y queda sin evento.
+3. Usar PostgreSQL desechable para probar confirmación de ambos cambios y rollback. Instalar únicamente allí un trigger de prueba en `task_history` que rechace el INSERT. Verificar desde otra conexión que, tras el fallo, el estado, la fecha de actualización y el número de eventos permanecen iguales. Retirar el trigger en la limpieza del ensayo. El montaje HTTP habitual conserva sus contratos y la inyección actual.
+4. La Fase 08 ampliaría las restricciones e invariantes. La Fase 09 incorporaría una versión esperada y una prueba coordinada con dos clientes. La Fase 10 verificaría tarea e historial tras recrear PostgreSQL con el mismo volumen. [Propuesta ACID](acid.md#propuesta-para-fases-07-a-10--historial-de-operaciones)

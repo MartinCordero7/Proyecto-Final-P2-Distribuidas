@@ -1,5 +1,30 @@
 # Pruebas y evidencias de SecureTask 2.0
 
+## Fase 06 · Inversión de dependencias
+
+| Comprobación | Resultado |
+| --- | --- |
+| Regresión de referencia en `1f26ac3` | Vitest 49/49 con PostgreSQL y Playwright 15/15. |
+| Compilación | TypeScript de backend y frontend, Vite y comprobación TypeScript estricta de DIP, ISP y LSP aprobados. Se repitieron los mismos dos avisos de directivas de React Router de la referencia. |
+| Vitest final con PostgreSQL | 56/56 en seis archivos. ISP 7/7. LSP 14/14 en PostgreSQL y 14/14 en memoria, con LSP-HTTP01 aprobado en ambos adaptadores. |
+| DIP-CP01 a DIP-CP09 | 9/9, con Express completo, repositorio en memoria y funciones controladas de verificación, consultas ADMIN y salud. El fallo de salud mantuvo HTTP 500 con respuesta genérica. |
+| DIP-CP10, composición real | `server.ts` ejecutado en Compose con PostgreSQL y Firebase Auth Emulator. Salud HTTP 200 y Playwright 15/15, incluidos registro, sesión, permisos, propiedad, CRUD, estadísticas y filtros. |
+| CP15 | La identidad y la tarea se conservaron tras detener y arrancar la pila temporal. Salud HTTP 200 antes y después. |
+
+Las escrituras de prueba se ejecutaron en `securetask-p2-fase06-validation` con volúmenes propios. Usó los puertos locales 18085 para web, 9299 para Auth, 4002 para la consola y 15434 para PostgreSQL. CP15 usó `scripts/test-persistence.mjs --external-restart` y el reinicio se aplicó explícitamente a ese proyecto Compose. [Ejecución y suites](screenshots/fase-06/resultados-pruebas.txt) · [Despliegue habitual](screenshots/fase-06/despliegue.txt)
+
+### Reproducir las pruebas de DIP
+
+Ejecuta los siguientes comandos desde la raíz con las dependencias instaladas. Las pruebas DIP con dobles usan Express en loopback y prescinden de los servicios externos.
+
+```powershell
+npm.cmd test -- backend/tests/http.test.ts -t DIP --reporter=verbose
+npm.cmd test -- backend/tests/isp.test.ts --reporter=verbose
+& '.\node_modules\.bin\tsc.cmd' --noEmit --strict --target ES2023 --module NodeNext --esModuleInterop --skipLibCheck backend/tests/http.test.ts backend/tests/isp.test.ts backend/tests/task-repository-contract.test.ts
+```
+
+Para repetir las pruebas de PostgreSQL de LSP, usa la [preparación de ambos adaptadores](#reproducir-la-suite-con-ambos-adaptadores). Para DIP-CP10, usa el [bloque de arranque y limpieza de la pila aislada](#reproducir-la-demostración-de-parche). Dentro del `try`, sustituye el comando Playwright de ese bloque por `npm.cmd run test:e2e -- tests/e2e/admin.spec.ts`. El escenario CP13 alcanza el recuento, los listados y el guard ADMIN a través de Firebase Emulator y PostgreSQL.
+
 ## Fase 05 · Segregación de interfaces
 
 | Comprobación | Resultado |

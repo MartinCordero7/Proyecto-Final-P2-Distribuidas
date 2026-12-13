@@ -1,0 +1,18 @@
+Despliegue local · Fase 06
+Proyecto Compose: securetask-p2-emulator. Se reconstruyó y recreó únicamente el backend.
+
+Imagen del backend anterior: sha256:9a80b2cb6d176375cc80a8c1fbc38841eafec8a25f02b19729280e641534bf42
+Imagen del backend actual: sha256:d2f845e8e8b191a476ce79c20fd3d1e4f2a56c18c52aa5e53f11c497ac91fe6f
+backend running healthy
+firebase running healthy 127.0.0.1:9199->9199/tcp, 127.0.0.1:4001->4000/tcp
+frontend running healthy 127.0.0.1:18084->8080/tcp
+postgres running healthy 5432/tcp
+GET http://localhost:18084/ -> HTTP 200
+GET http://localhost:18084/api/health -> HTTP 200 {"data":{"status":"ok"}}
+PostgreSQL habitual: securetask_demo, tareas conservadas: 3. Recuento y huella de todas las filas idénticos.
+DIP-CP10: Auth Emulator en firebase:9199 y PostgreSQL en postgres.
+Binarios de server, app y auth-contract idénticos a la compilación local validada.
+Mismos contenedores, arranques, imágenes, montajes y redes de frontend, PostgreSQL y Firebase.
+Contenedores originales con idéntico estado y configuración antes y después: 7.
+
+Validación aislada retirada al finalizar. La etiqueta del proyecto temporal quedó sin contenedores, volúmenes ni redes.

@@ -2,6 +2,7 @@ import pg from 'pg';
 import { createApp } from './app.js';
 import { initializeFirebase } from './firebase.js';
 import { migrate } from './migrate.js';
+import { TaskRepository } from './task-repository.js';
 
 const db = new pg.Pool({
   host: process.env.PGHOST,
@@ -23,7 +24,20 @@ async function start() {
   }
   await migrate(db);
   const port = Number(process.env.PORT ?? 3000);
-  const app = createApp({ db, auth, origin, behindProxy: process.env.BEHIND_PROXY === 'true' });
+  // SOLID - DIP: El arranque resuelve los contratos de Express con un
+  // repositorio conectado al pool existente y una instancia de Firebase Admin.
+  const tasks = new TaskRepository(db);
+  const app = createApp({
+    tasks,
+    adminTasks: tasks,
+    taskStatus: tasks,
+    tokenVerifier: auth,
+    adminAccounts: auth,
+    userLister: auth,
+    checkHealth: async () => { await db.query('SELECT 1'); },
+    origin,
+    behindProxy: process.env.BEHIND_PROXY === 'true',
+  });
   const server = app.listen(port, '0.0.0.0', () => console.log(`API SecureTask en el puerto ${port}.`));
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => server.close(() => void db.end()));

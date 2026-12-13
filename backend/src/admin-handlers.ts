@@ -1,21 +1,10 @@
 import type { RequestHandler } from 'express';
-import type { Auth, ListUsersResult, UserRecord } from 'firebase-admin/auth';
 import { z } from 'zod';
+import type { UserLister } from './auth-contract.js';
 import { roleFor } from './auth.js';
 import { HttpError } from './errors.js';
 import { taskPageQuery } from './task-input.js';
 import type { AdminTaskReader, TaskStatusReader } from './task-repository-contract.js';
-
-type ListedUser = Pick<UserRecord, 'uid' | 'email' | 'displayName' | 'disabled'> & {
-  readonly customClaims?: Readonly<Record<string, unknown>>;
-  readonly metadata: Pick<UserRecord['metadata'], 'creationTime'>;
-};
-
-export interface UserLister {
-  listUsers(...args: Parameters<Auth['listUsers']>): Promise<
-    Pick<ListUsersResult, 'pageToken'> & { users: readonly ListedUser[] }
-  >;
-}
 
 const userQuery = z.strictObject({ cursor: z.string().min(1).max(4096).optional() });
 
