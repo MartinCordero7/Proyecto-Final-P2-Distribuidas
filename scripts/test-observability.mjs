@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
+import { inspectLab } from './test-target.mjs';
 
 const project = 'securetask-p2-acid-validation';
 const localEnv = '.local/acid/stack.env';
@@ -159,6 +160,7 @@ async function verifyGrafana() {
   });
 }
 
+inspectLab(project);
 inspect('postgres', 'pg_demo_data');
 const backend = inspect('backend');
 assert.equal(envValue(backend.Config.Env, 'OBSERVABILITY_ENABLED'), '1');

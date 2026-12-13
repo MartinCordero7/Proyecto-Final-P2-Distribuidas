@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import { inspectLab } from './test-target.mjs';
 
 const project = 'securetask-p2-acid-validation';
 const expectedVolume = project + '_pg_demo_data';
@@ -76,6 +77,7 @@ async function snapshot(id, token) {
   };
 }
 
+inspectLab(project);
 const start = postgres();
 const running = compose('ps', '--format', 'json', 'frontend', 'firebase')
   .split('\n').map(line => JSON.parse(line));

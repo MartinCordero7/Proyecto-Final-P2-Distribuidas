@@ -1,5 +1,19 @@
 # Pruebas y evidencias de SecureTask 2.0
 
+## Fase 18 · Regresión consolidada
+
+La copia de `4bd60dc` se creó con `git archive`, sin archivos locales ni binarios. Se instalaron las dependencias por lockfile y Chromium en esa copia. Las correcciones de los ejecutores y el procedimiento de preparación de la defensa se probaron allí.
+
+| Ejecución | Resultado |
+| --- | --- |
+| Instalación | Imágenes construidas, esquema inicializado e identidades SQL separadas. Los trabajos puntuales terminaron en código 0. |
+| Compilación | TypeScript de la aplicación, Vite y comprobación estricta de los contratos aprobados. |
+| Vitest | **124/124 casos únicos** en 12 archivos. Incluye 9 casos nuevos de selección segura. |
+| Playwright | **19 casos únicos**, aprobados con y sin observabilidad. La prueba dirigida de SRP repite un caso. |
+| Comprobaciones independientes | CP15, durabilidad, adopción de volumen existente, recuperación de PostgreSQL y Auth Emulator, e integración de Loki, Prometheus, Tempo y Grafana. |
+
+[Resultados exactos](screenshots/fase-18/regresion.txt) · [Instalación](screenshots/fase-18/instalacion.txt) · [CP15](screenshots/fase-18/cp15.txt) · [Ensayo técnico](screenshots/fase-18/ensayo.txt)
+
 ## Fases 16 y 17 · Autenticación e infraestructura
 
 | Verificación | Resultado |
@@ -78,7 +92,7 @@ node scripts/test-dependency-recovery.mjs --firebase
 npm.cmd run test:e2e -- tests/e2e/exceptions.spec.ts
 ```
 
-El primero comprueba PostgreSQL y el segundo añade Auth Emulator. La recuperación de Auth usa un nuevo inicio de sesión con el mismo UID. El caso de navegador inyecta el 503 únicamente en la página de pruebas y confirma su efecto sobre la interfaz. Repite CP15 con `--external-restart` para que el reinicio apunte a la pila desechable.
+El primero comprueba PostgreSQL y el segundo añade Auth Emulator. La recuperación de Auth usa un nuevo inicio de sesión con el mismo UID. El caso de navegador inyecta el 503 únicamente en la página de pruebas y confirma su efecto sobre la interfaz. Para repetir CP15 usa el [procedimiento actual del laboratorio](#preparar-la-pila-acid).
 
 ## Fases 07 a 10 · Regresión ACID y SOLID
 
@@ -143,182 +157,43 @@ node scripts/test-durability.mjs --crash
 
 Para contar también la prueba heredada de capturas, establece `SECURETASK_CAPTURE=1` y un `SECURETASK_CAPTURE_DIR` dentro de `.local` antes de Playwright. Si Chromium está en la caché local del proyecto, usa `$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $PWD '.local/playwright'`. Los comandos por escenario están en el [recorrido de defensa](acid.md#defensa-de-cuatro-minutos).
 
-Para CP15 ejecuta `npm.cmd run test:persistence -- --external-restart`. En otra terminal con las mismas opciones de Compose, al recibir el aviso de la tarea guardada ejecuta `docker @acidLab stop` y `docker @acidLab up -d --wait`, y reanuda la prueba. Al terminar, retira solo los recursos de esa pila desechable con `docker @acidLab down --volumes --rmi local`. Elimina sus dos archivos locales y cierra la sesión PowerShell para descartar variables de prueba.
+CP15 exige el nombre del proyecto y valida etiquetas Compose, puertos locales, volúmenes y la configuración de Express. Solo reinicia PostgreSQL y Auth Emulator por ID. `--validate-only` comprueba la selección sin registrar cuentas ni reiniciar. Los otros ensayos que interrumpen servicios también verifican el laboratorio.
+
+Playwright exige `APP_ORIGIN=http://localhost:18085` y `SECURETASK_TEST_AUTH_URL=http://localhost:9299` y valida el mismo proyecto antes de ejecutar o listar los casos. Esto evita que el navegador abra la pila habitual por defecto.
+
+```powershell
+npm.cmd run test:persistence -- --project securetask-p2-acid-validation --validate-only
+npm.cmd run test:persistence -- --project securetask-p2-acid-validation
+docker @acidLab stop
+```
+
+`stop` conserva los volúmenes. Puedes retirar contenedores temporales con `docker @acidLab down`. Si Docker agotó los rangos automáticos, reserva subredes comprobadas libres en `.local/acid/stack.yaml`. La configuración de redes de la prueba queda fuera del Compose habitual. [Rangos y evidencias del laboratorio](screenshots/fase-18/instalacion.txt)
 
 ## Fase 06 · Inversión de dependencias
 
-| Comprobación | Resultado |
-| --- | --- |
-| Regresión de referencia en `1f26ac3` | Vitest 49/49 con PostgreSQL y Playwright 15/15. |
-| Compilación | TypeScript de backend y frontend, Vite y comprobación TypeScript estricta de DIP, ISP y LSP aprobados. Se repitieron los mismos dos avisos de directivas de React Router de la referencia. |
-| Vitest final con PostgreSQL | 56/56 en seis archivos. ISP 7/7. LSP 14/14 en PostgreSQL y 14/14 en memoria, con LSP-HTTP01 aprobado en ambos adaptadores. |
-| DIP-CP01 a DIP-CP09 | 9/9, con Express completo, repositorio en memoria y funciones controladas de verificación, consultas ADMIN y salud. El fallo de salud mantuvo HTTP 500 con respuesta genérica. |
-| DIP-CP10, composición real | `server.ts` ejecutado en Compose con PostgreSQL y Firebase Auth Emulator. Salud HTTP 200 y Playwright 15/15, incluidos registro, sesión, permisos, propiedad, CRUD, estadísticas y filtros. |
-| CP15 | La identidad y la tarea se conservaron tras detener y arrancar la pila temporal. Salud HTTP 200 antes y después. |
-
-Las escrituras de prueba se ejecutaron en `securetask-p2-fase06-validation` con volúmenes propios. Usó los puertos locales 18085 para web, 9299 para Auth, 4002 para la consola y 15434 para PostgreSQL. CP15 usó `scripts/test-persistence.mjs --external-restart` y el reinicio se aplicó explícitamente a ese proyecto Compose. [Ejecución y suites](screenshots/fase-06/resultados-pruebas.txt) · [Despliegue habitual](screenshots/fase-06/despliegue.txt)
-
-### Reproducir las pruebas de DIP
-
-Ejecuta los siguientes comandos desde la raíz con las dependencias instaladas. Las pruebas DIP con dobles usan Express en loopback y prescinden de los servicios externos.
-
-```powershell
-npm.cmd test -- backend/tests/http.test.ts -t DIP --reporter=verbose
-npm.cmd test -- backend/tests/isp.test.ts --reporter=verbose
-& '.\node_modules\.bin\tsc.cmd' --noEmit --strict --target ES2023 --module NodeNext --esModuleInterop --skipLibCheck backend/tests/http.test.ts backend/tests/isp.test.ts backend/tests/task-repository-contract.test.ts
-```
-
-Para repetir las pruebas de PostgreSQL de LSP, usa la [preparación de ambos adaptadores](#reproducir-la-suite-con-ambos-adaptadores). Para DIP-CP10, usa el [bloque de arranque y limpieza de la pila aislada](#reproducir-la-demostración-de-parche). Dentro del `try`, sustituye el comando Playwright de ese bloque por `npm.cmd run test:e2e -- tests/e2e/admin.spec.ts`. El escenario CP13 alcanza el recuento, los listados y el guard ADMIN a través de Firebase Emulator y PostgreSQL.
+Desde la [pila de pruebas](#preparar-la-pila-acid), ejecuta `npm.cmd test -- backend/tests/http.test.ts -t DIP`. [Resultados históricos](screenshots/fase-06/resultados-pruebas.txt)
 
 ## Fase 05 · Segregación de interfaces
 
-| Comprobación | Resultado |
-| --- | --- |
-| Regresión de referencia en `a2735e43` | Vitest 42/42 con PostgreSQL y Playwright 15/15. |
-| Compilación | TypeScript del backend, Vite y comprobación TypeScript estricta de las suites ISP y LSP aprobados. |
-| Vitest con PostgreSQL real | 49/49, incluidos ISP-CP01 a ISP-CP07. |
-| ISP-CP08, suite compartida de LSP | PostgreSQL 14/14, memoria 14/14 y LSP-HTTP01 aprobado con ambos. |
-| Playwright con Firebase Emulator y PostgreSQL | 15/15, incluidos CP11, roles USER y ADMIN, filtros y paginación. Se activó el escenario de evidencias en la salida local de pruebas. |
-| Persistencia y salud | CP15 aprobada tras detener y levantar únicamente la pila temporal. HTTP 200 antes y después del reinicio. |
-
-`securetask-p2-fase05-validation` usó redes y volúmenes propios. Las pruebas con dobles mínimos de HTTP usan identidades sintéticas. La regresión E2E comprueba la autenticación en el emulador. [Ejecución y suites](screenshots/fase-05/resultados-pruebas.txt) · [Despliegue habitual](screenshots/fase-05/despliegue.txt)
-
 ### Reproducir las pruebas de ISP
 
-Desde la raíz del repositorio, con las dependencias instaladas:
+`npm.cmd test -- backend/tests/isp.test.ts`. [Resultados históricos](screenshots/fase-05/resultados-pruebas.txt)
 
-```powershell
-npm.cmd test -- backend/tests/isp.test.ts -t countUsers --reporter=verbose
-npm.cmd test -- backend/tests/isp.test.ts --reporter=verbose
-& '.\node_modules\.bin\tsc.cmd' --noEmit --strict --target ES2023 --module NodeNext --esModuleInterop --skipLibCheck backend/tests/isp.test.ts backend/tests/task-repository-contract.test.ts
-```
-
-La primera ejecución selecciona los tres escenarios de `countUsers`. La segunda ejecuta los siete casos ISP con dobles locales. La tercera comprueba las firmas con TypeScript, incluidas las aserciones de igualdad de ISP-CP07. Para el caso ISP-CP08, [prepara PostgreSQL y ejecuta la suite con ambos adaptadores](#reproducir-la-suite-con-ambos-adaptadores).
-
-## Fase 04 · Sustitución del repositorio de tareas
-
-Se usó `securetask-p2-fase04-validation`, con web en 18085, Auth en 9299, consola en 4002 y PostgreSQL en `127.0.0.1:15434`. `securetask_lsp_test` tuvo volúmenes y redes temporales propios. El script de integración exige activar `SECURETASK_LSP_POSTGRES=1`, usar esa base y conectarse por loopback. Sin esa variable, Vitest ejecuta los casos en memoria y marca los 15 casos PostgreSQL como omitidos.
-
-| Ejecución | Resultado |
-| --- | --- |
-| Regresión previa al cambio | Vitest 12/12 y Playwright 15/15 en el commit base. |
-| Compilación final | TypeScript backend y frontend, compilación estricta de la suite LSP y Vite aprobados. |
-| Contrato personal | LSP-CP01 a LSP-CP14 aprobaron con PostgreSQL real y memoria. |
-| Sustitución funcional | LSP-HTTP01 aprobó en ambos adaptadores con el mismo router y middleware de errores. La identidad se controla en la prueba. |
-| Regresión completa | Vitest 42/42 en cinco archivos y Playwright 15/15. CP11, roles, filtros y paginación de la Fase 03 incluidos. |
-| Persistencia | CP15 aprobada tras el reinicio externo de la pila temporal. Salud HTTP 200 en la pila temporal y la habitual. |
-
-[Suite compartida](../backend/tests/task-repository-contract.test.ts#L19) · [Informe de Vitest](screenshots/fase-04/contrato-y-consumidor.txt) · [Estructura y regresión](screenshots/fase-04/regresion.txt) · [Despliegue](screenshots/fase-04/despliegue.txt)
+## Fase 04 · Sustitución de Liskov
 
 ### Reproducir la suite con ambos adaptadores
 
-Desde la raíz, con npm y Docker disponibles, usa una sesión de PowerShell dedicada. Los siguientes comandos requieren libre `127.0.0.1:15434` y disponible el nombre `securetask-p2-lsp-demo`. Crean una base desechable con PostgreSQL 17.12 y el mismo esquema de la aplicación. El escenario HTTP del contrato usa una identidad controlada, por lo que este ensayo no necesita levantar Firebase.
-
-```powershell
-$name = 'securetask-p2-lsp-demo'
-$env:POSTGRES_DB = 'securetask_lsp_test'
-$env:POSTGRES_PASSWORD = node -p "require('node:crypto').randomBytes(32).toString('hex')"
-if ($LASTEXITCODE -ne 0 -or -not $env:POSTGRES_PASSWORD) { throw 'No se pudo generar la contraseña temporal' }
-$started = $false
-try {
-    docker run --rm -d --name $name -p 127.0.0.1:15434:5432 -e POSTGRES_DB -e POSTGRES_PASSWORD postgres:17.12-bookworm
-    if ($LASTEXITCODE -ne 0) { throw 'No arrancó PostgreSQL de demostración' }
-    $started = $true
-    $ready = $false
-    for ($attempt = 0; $attempt -lt 20; $attempt++) {
-        docker exec $name pg_isready -h 127.0.0.1 -U postgres -d securetask_lsp_test -q
-        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-        Start-Sleep -Seconds 1
-    }
-    if (-not $ready) { throw 'PostgreSQL no está disponible' }
-    foreach ($migration in @('001_tasks.sql', '002_task_history.sql')) {
-        Get-Content -Raw -Encoding utf8 (Join-Path 'backend/migrations' $migration) |
-            docker exec -i $name psql -v ON_ERROR_STOP=1 -U postgres -d securetask_lsp_test
-        if ($LASTEXITCODE -ne 0) { throw 'No se pudo aplicar el esquema' }
-    }
-
-    $env:SECURETASK_LSP_POSTGRES = '1'
-    $env:PGHOST = '127.0.0.1'
-    $env:PGPORT = '15434'
-    $env:PGDATABASE = 'securetask_lsp_test'
-    $env:PGUSER = 'postgres'
-    $env:PGPASSWORD = $env:POSTGRES_PASSWORD
-    npm.cmd test -- backend/tests/task-repository-contract.test.ts --reporter=verbose
-    if ($LASTEXITCODE -ne 0) { throw 'La suite compartida detectó una regresión' }
-} finally {
-    if ($started) { docker stop $name }
-    Remove-Item Env:POSTGRES_PASSWORD,Env:POSTGRES_DB,Env:SECURETASK_LSP_POSTGRES,Env:PGHOST,Env:PGPORT,Env:PGDATABASE,Env:PGUSER,Env:PGPASSWORD -ErrorAction SilentlyContinue
-}
-```
-
-El resultado esperado tras el bloque ACID es **34/34**. Los casos LSP-CP04, CP05 y CP06 verifican ausencia o rechazo frente a otro propietario y conservación de los datos. LSP-CP15 y CP16 amplían el contrato a versiones e historial. LSP-HTTP01 verifica la traducción a 404 con ambos adaptadores. [Demostración de un minuto](solid.md#demostración-lsp-de-un-minuto)
+Con la [pila de pruebas](#preparar-la-pila-acid) y PostgreSQL habilitado, ejecuta `npm.cmd test -- backend/tests/task-repository-contract.test.ts`. [Resultados históricos](screenshots/fase-04/contrato-y-consumidor.txt)
 
 ## Fase 03 · Filtros administrativos extensibles
 
-Las pruebas con datos se ejecutaron en `securetask-p2-fase03-validation`, con puertos 18085, 9299 y 4002 y volúmenes de PostgreSQL y Auth propios. Chromium usó cuentas y tareas sintéticas. El entorno habitual solo se actualizó después de las pruebas.
+`npm.cmd test -- backend/tests/task-filters.test.ts` y `npm.cmd run test:e2e -- tests/e2e/admin-filters.spec.ts`. [Resultados históricos](screenshots/fase-03/pruebas.txt)
 
-| Ejecución | Resultado |
-| --- | --- |
-| Línea base | Vitest 9/9 y Playwright 13/13. La prueba de caracterización nueva obtuvo el 400 esperado en el backend base para el filtro todavía ausente. |
-| Etapa A | TypeScript backend aprobado. Vitest 12/12 y Playwright focalizado 1/1. Estado, paginación, total y errores comprobados con PostgreSQL. |
-| Etapa B | TypeScript backend y frontend, y Vite aprobados. Vitest 12/12 y Playwright 15/15, incluidos los 13 casos previos. |
-| Persistencia y salud | CP15 aprobada con reinicio externo de la pila temporal. Salud HTTP 200 en la pila temporal y la habitual. |
-
-La suite unitaria cubre registro, composición, validación y separación de valores SQL. Las pruebas Playwright pasan por la API real contra PostgreSQL y contrastan cada página filtrada con las tareas del listado original. Cubren filtros individuales y combinados, cero coincidencias, página fuera de rango, sintaxis inválida, autorización 401/403, navegación y limpieza desde la UI. Para repetir solo estos casos, usa `npm.cmd run test:e2e -- admin-filters.spec.ts` con el origen y los puertos de Auth de una pila temporal. Para regenerar las capturas, define `SECURETASK_FILTER_CAPTURE_DIR` con una carpeta local ignorada. [Pruebas unitarias](../backend/tests/task-filters.test.ts) · [Suite de API y UI](../tests/e2e/admin-filters.spec.ts)
-
-| Evidencia | Resultado observado |
-| --- | --- |
-| [Listado sin filtros](screenshots/fase-03/01-sin-filtros.png) | Muestra tareas de varios estados y prioridades. |
-| [Filtro por estado](screenshots/fase-03/02-estado.png) | Completadas, 54 coincidencias. |
-| [Filtro por prioridad](screenshots/fase-03/03-prioridad.png) | Alta, 3 coincidencias. |
-| [Combinación](screenshots/fase-03/04-combinados.png) | Completada y Alta, 1 coincidencia. |
-| [Paginación con el total filtrado](screenshots/fase-03/05-paginacion-filtrada.png) | Última página de las 54 coincidencias, con 4 filas y Siguiente deshabilitado. |
-| [Comparación A/B](screenshots/fase-03/etapas-ocp.txt) | Mismas huellas del núcleo y una línea nueva en el registro de estrategias. |
-| [Resultados de ejecución](screenshots/fase-03/pruebas.txt) | Resumen de la regresión, caracterización, persistencia y salud. |
-| [Actualización de la pila habitual](screenshots/fase-03/despliegue.txt) | Evidencia de compilación desplegada y conservación de contenedores y datos. |
-
-Las cinco capturas se obtuvieron durante las pruebas en Chromium. Las máscaras ocultan la cuenta y los UID visibles. Las cifras son las observadas en esa ejecución, con una página de 25 elementos. [Demostración para la defensa](solid.md#demostración-de-un-minuto)
-
-## Fase 02 · Regresión del módulo de tareas
-
-La validación usó `securetask-p2-fase02-validation`, con web en 18085, Auth en 9299 y consola en 4002. El proyecto temporal tuvo su propia red de aplicación, red de datos y volúmenes de PostgreSQL y Auth Emulator. Se usaron cuentas sintéticas y se retiraron los recursos temporales al finalizar.
-
-| Ejecución | Resultado real |
-| --- | --- |
-| Línea base `5540109d4d7713dc3a3a71fe3237f14124f00ef6` | Vitest 9/9 y Playwright 12/12 con capturas habilitadas. |
-| Caracterización contra la imagen base | 5/5 en `tasks.spec.ts` y `admin.spec.ts` tras agregar las aserciones y antes de modificar el backend. |
-| `npm run build` después del cambio | TypeScript backend y frontend aprobados. Vite produjo la compilación web con advertencias sobre directivas de React Router. |
-| Vitest después del cambio | 9/9 en tres archivos. La suite de esquemas importa `task-input.ts`. |
-| Playwright después del cambio | 13/13 con capturas habilitadas. Pasaron las 12 pruebas existentes y una de caracterización adicional. |
-| CP15 y salud | CP15 aprobada con `--external-restart` sobre la pila temporal. `GET /api/health` respondió HTTP 200 y `status: ok`. |
-
-El caso añadido cubre `Location` y valores predeterminados al crear, UUID y parche inválidos (400), parche propio (200), consulta posterior y borrado sin cuerpo (204). CP11 ahora verifica tanto 404 como `NOT_FOUND` en lectura, edición y borrado ajenos. CP13 añade página inválida (400) y una página vacía en el límite admitido (200 con `hasNext: false`). CP06–CP07 y CP12 conservan el rechazo anónimo (401) y el rechazo de USER en rutas administrativas (403). El orden de los listados se comprobó conservando las cláusulas SQL de la línea base. [Tareas](../tests/e2e/tasks.spec.ts#L33) · [Administración](../tests/e2e/admin.spec.ts#L22) · [Estructura y resultados](screenshots/fase-02/estructura-y-pruebas.txt) · [Respuestas HTTP observadas](screenshots/fase-02/contrato-http.txt)
+## Fase 02 · Responsabilidad única
 
 ### Reproducir la demostración de parche
 
-En una sesión nueva de PowerShell y desde la raíz, comprueba que 18085, 9299 y 4002 estén libres y que el proyecto `securetask-p2-srp-demo` esté disponible. Usa Node.js, Docker y Chromium de Playwright. Los volúmenes del proyecto de demostración son desechables.
-
-```powershell
-$env:APP_PORT = '18085'
-$env:APP_ORIGIN = 'http://localhost:18085'
-$env:FIREBASE_AUTH_PORT = '9299'
-$env:FIREBASE_UI_PORT = '4002'
-$env:SECURETASK_TEST_AUTH_URL = 'http://localhost:9299'
-$env:EMULATOR_POSTGRES_PASSWORD = node -p "require('node:crypto').randomBytes(32).toString('hex')"
-if ($LASTEXITCODE -ne 0 -or -not $env:EMULATOR_POSTGRES_PASSWORD) { throw 'No se pudo preparar la contraseña temporal' }
-$demo = @('compose', '-p', 'securetask-p2-srp-demo', '-f', 'compose.yaml', '-f', 'compose.emulator.yaml')
-try {
-    docker @demo up --build -d --wait
-    if ($LASTEXITCODE -ne 0) { throw 'No arrancó la pila de demostración' }
-    npm.cmd run test:e2e -- tasks.spec.ts
-    if ($LASTEXITCODE -ne 0) { throw 'La demostración detectó una regresión' }
-} finally {
-    docker @demo down --volumes
-    Remove-Item Env:EMULATOR_POSTGRES_PASSWORD
-}
-```
-
-Si Chromium está instalado en la caché local del proyecto, establece `$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $PWD '.local/playwright'` antes de la prueba. Para añadir CP15 mientras la pila temporal sigue activa, ejecuta `npm run test:persistence -- --external-restart`. Cuando el script indique que guardó la tarea, usa `docker @demo stop` y `docker @demo up -d --wait` en una terminal con la misma configuración y luego reanuda la prueba. La ruta automática de CP15 apunta al proyecto habitual. [Demostración y recorrido por el código](solid.md#demostración-reproducible-con-patch)
+Con el laboratorio activo, ejecuta `npm.cmd run test:e2e -- tests/e2e/tasks.spec.ts -g SRP`. [Contrato y resultado histórico](screenshots/fase-02/contrato-http.txt)
 
 ## Referencia histórica de la práctica original
 
@@ -361,7 +236,7 @@ Los casos CP01 a CP15 aprobaron en el emulador. CP16 aprobó mediante comprobaci
 
 Vitest valida reglas de dominio, respuestas HTTP de Express, entornos de Firebase y mensajes de autenticación. Las pruebas de navegador e integración usan cuentas nuevas del emulador por ejecución. La recuperación de contraseña verifica que Firebase Emulator emite la acción de restablecimiento.
 
-Para reproducir CP15 en SecureTask 2.0 con los comandos Docker en otra terminal, ejecuta `npm run test:persistence -- --external-restart`. Cuando el script indique que guardó la tarea, ejecuta `docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml stop` y después `docker compose -p securetask-p2-emulator -f compose.yaml -f compose.emulator.yaml up -d --wait`. Presiona Entrar en la primera terminal para comparar los datos después del reinicio.
+El resultado anterior pertenece a la práctica original. En SecureTask 2.0, [CP15 usa la pila desechable](#preparar-la-pila-acid).
 
 ## Requisitos académicos
 
@@ -374,7 +249,7 @@ Para reproducir CP15 en SecureTask 2.0 con los comandos Docker en otra terminal,
 | Ejecución con Docker | Cuatro servicios operativos en el emulador y tres en el entorno real. CP15 verificó la persistencia de los datos emulados. |
 | Código fuente en un repositorio público | Código publicado en [Distribuidas_Autenticacion_Practica](https://github.com/MartinCordero7/Distribuidas_Autenticacion_Practica), rama `main`. |
 | Descripción, tecnologías y configuración | El [README](../README.md) reúne la arquitectura, los requisitos y los comandos para ambos modos. |
-| Capturas de funcionamiento | 17 evidencias enlazadas en el README, 12 del emulador y 5 del entorno real. |
+| Capturas históricas | Se conservaron las 17 evidencias de la práctica, 12 del emulador y 5 del modo real. [Índice](evidencias.md) |
 
 ## Evidencias de infraestructura e identidad
 

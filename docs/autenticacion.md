@@ -27,3 +27,20 @@ El emulador expide tokens sin firma de producción. Las pruebas sobre expulsión
 El ensayo de retirada devolvió HTTP 200 antes de retirar ADMIN, HTTP 403 con el token anterior y HTTP 403 con un token nuevo sin el claim. La aplicación protegida se comprobó con cuentas sintéticas. [Panel USER](screenshots/fase-16/sesion-user.png) · [Panel ADMIN](screenshots/fase-16/sesion-admin.png) · [Acceso denegado](screenshots/fase-16/acceso-denegado.png)
 
 Para completar el alcance real, primero identifica un proyecto con autorización de solo lectura y acuerda la cuenta de prueba. La inspección de la configuración y la verificación de un token producido legítimamente por una sesión de prueba no requieren cambiar roles. Crear o eliminar usuarios, retirar sesiones, deshabilitar cuentas, modificar claims o habilitar proveedores requiere autorización explícita sobre ese proyecto. Si se prueba Google, la persona completa el inicio de sesión en el navegador. [Evidencia del emulador](screenshots/fase-16/autenticacion.txt)
+
+## Preparación local del modo real
+
+La revisión de la Fase 18 identificó el Project ID en los metadatos del contenedor original, un origen de montaje resoluble y las cuatro variables web en su configuración local. Los valores y el contenido del archivo privado quedan fuera de la evidencia. Los puertos 18087 y 13002 estaban libres al verificar. [Inspección local](screenshots/fase-18/firebase-real.txt)
+
+1. Copia `.env.example` como `.env.real` únicamente si todavía no existe. Define `APP_PORT=18087`, `APP_ORIGIN=http://localhost:18087` y, si usas observabilidad, `GRAFANA_PORT=13002`.
+2. En el archivo local, configura `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_AUTH_DOMAIN` y `FIREBASE_WEB_APP_ID` del proyecto autorizado. Referencia el archivo de cuenta de servicio existente con `FIREBASE_SERVICE_ACCOUNT_FILE`, preferiblemente con una ruta absoluta de Windows que use barras `/`. El montaje es de solo lectura. La cuenta debe corresponder al mismo proyecto.
+3. Genera tres credenciales SQL propias para `POSTGRES_PASSWORD`, `POSTGRES_MIGRATION_PASSWORD` y `POSTGRES_APP_PASSWORD`. Si habilitas observabilidad añade `GRAFANA_ADMIN_PASSWORD` al archivo local. El proyecto Compose `securetask-p2-real-local` recibe un volumen SQL propio y usa los mismos trabajos de bootstrap y migración.
+4. Verifica que las opciones de acceso requeridas estén autorizadas en Firebase Console. La pantalla de acceso llama a `signInWithPopup` con `GoogleAuthProvider` en modo real. El dominio `localhost` debe estar habilitado para probar el flujo. El modo real omite la variable del emulador.
+
+```powershell
+docker compose --env-file .env.real -p securetask-p2-real-local -f compose.yaml up -d --build --wait
+# Variante con observabilidad y Grafana separado:
+docker compose --env-file .env.real -p securetask-p2-real-local -f compose.yaml -f compose.observability.yaml --profile observability up -d --build --wait
+```
+
+El procedimiento queda preparado para una revisión autorizada. Primero comprueba HTTP 200 en salud y que una petición anónima o con token inválido devuelve 401. Luego verifica la sesión de prueba, la audiencia del proyecto y el acceso a una ruta protegida. Prueba renovación con una sesión de prueba del SDK, o revocación y claims solo si están explícitamente autorizados. El token se procesa en el cliente y en la API. [Verificación de firma y audiencia](https://firebase.google.com/docs/auth/admin/verify-id-tokens)

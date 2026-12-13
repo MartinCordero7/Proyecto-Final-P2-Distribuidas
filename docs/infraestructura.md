@@ -66,4 +66,4 @@ docker @infra exec -T postgres psql -XAt -U securetask_app -d securetask_demo -c
 npm.cmd test -- backend/tests/postgres-privileges.test.ts -t PRIV-CP04 --reporter=verbose
 ```
 
-La Fase 18 puede consolidar una sola corrida aislada de autenticación, ACID, recuperación, privilegios y las tres señales, incluyendo una comprobación del destino automático de CP15. El modo real debe conservar su propio resultado pendiente hasta contar con un proveedor autorizado.
+La Fase 18 consolidó la regresión aislada y la comprobación del destino de CP15. [Resultados](screenshots/fase-18/regresion.txt) · [Protección del ejecutor](screenshots/fase-18/cp15.txt)

@@ -1,0 +1,17 @@
+Huella habitual idéntica a la Fase 17. Incluye tareas con versiones, historial y nombres de migraciones.
+3:25c027f5204c7ca067514f24e287ca3a:0:d41d8cd98f00b204e9800998ecf8427e:001_tasks.sql,002_task_history.sql
+Sin cambios de ID, imagen, inicio, fin ni montajes de los 11 contenedores habituales y los 7 originales.
+Aplicación y salud HTTP 200. Grafana responde con su base sana.
+Rol SQL de Express: securetask_app|f|f|f
+SERVICE STATUS PORTS
+backend Up 22 minutes (healthy)
+collector Up 47 minutes 4317-4318/tcp, 55679/tcp
+db-bootstrap Exited (0) 22 minutes ago
+db-migrate Exited (0) 22 minutes ago
+firebase Up 6 hours (healthy) 127.0.0.1:9199->9199/tcp, 127.0.0.1:4001->4000/tcp
+frontend Up 47 minutes (healthy) 127.0.0.1:18084->8080/tcp
+grafana Up 47 minutes 127.0.0.1:3001->3000/tcp
+loki Up 47 minutes 3100/tcp
+postgres Up 6 hours (healthy) 5432/tcp
+prometheus Up 47 minutes 9090/tcp
+tempo Up 47 minutes

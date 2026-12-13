@@ -2,7 +2,9 @@
 
 **Fase 01 · 12 de diciembre de 2026 · Código auditado `2881e14449c9ec12a4782971fe5a33cb46f7747a`.** El alcance cubre el código versionado del frontend, backend, migración SQL, Firebase, Compose, Dockerfiles, manifiestos y pruebas. Se inspeccionaron los contratos y se repitieron las suites en modo emulado. Los números de línea corresponden al commit auditado. Las propuestas se detallan en [SOLID](solid.md), [ACID](acid.md), [excepciones](excepciones.md) y [observabilidad](observabilidad.md).
 
-## Arquitectura actual
+## Arquitectura observada en la Fase 01
+
+El apartado conserva el diagnóstico inicial. Para el estado consolidado, consulta [la arquitectura actual](arquitectura.md).
 
 **Cliente-servidor de tres capas, con un backend monolítico organizado por módulos.** La aplicación distribuida se ejecuta en navegador, proxy web, una API Express, PostgreSQL y un proveedor de identidad. Tareas, administración y autorización se publican desde el mismo proceso y ciclo de despliegue. Firebase es un proveedor independiente de identidad y PostgreSQL es el almacén de tareas. El sistema presenta una sola API de negocio y carece de servicios de negocio desplegados por dominio de forma independiente.
 
@@ -83,7 +85,7 @@ flowchart LR
     Signal -->|"OTLP"| Collector
 ```
 
-El primer paso es la separación localizada de tareas, sin redistribuir módulos entre contenedores. Las interfaces se precisarán cuando haya consumidores distintos o una prueba de sustitución. El historial agrega una transacción local en PostgreSQL. La observabilidad usa límites de recursos y puede mantenerse desactivada para la ejecución habitual. [Fase 02](solid.md#implementación-de-la-fase-02) · [Historial](acid.md#propuesta-para-fases-07-a-10--historial-de-operaciones) · [Integración](observabilidad.md#integración-futura)
+El primer paso es la separación localizada de tareas, sin redistribuir módulos entre contenedores. Las interfaces se precisarán cuando haya consumidores distintos o una prueba de sustitución. El historial agrega una transacción local en PostgreSQL. La observabilidad usa límites de recursos y puede mantenerse desactivada para la ejecución habitual. [Fase 02](solid.md#implementación-de-la-fase-02) · [Historial](acid.md#fase-07--atomicidad) · [Integración](observabilidad.md#arquitectura-y-versiones)
 
 ## Autenticación y autorización
 
@@ -105,7 +107,7 @@ La Fase 00 y esta auditoría comprobaron el emulador. CP04 muestra cierre local 
 | Redes y puertos | `app` enlaza Nginx, Express y Firebase emulado. `database` es interna y la comparten Express y PostgreSQL. Loopback publica web 18084, Auth 9199 y consola 4001 en el modo habitual. Backend escucha en 3000 y PostgreSQL en 5432 dentro de Docker. El modo real publica solo web y usa salida hacia Firebase. [Publicación, líneas 14–19](../compose.yaml#L14) · [Red de datos, líneas 49–77](../compose.yaml#L49) · [Emulador, líneas 38–55](../compose.emulator.yaml#L38) |
 | Configuración y persistencia | Compose separa `securetask-p2-real` de `securetask-p2-emulator` por proyecto y nombres de redes y volúmenes. El overlay usa `!override` y `!reset`. Compose aplica contraseña local y origen por variables, y Firebase Emulator anuncia el mismo puerto Auth que se publica. Los datos SQL y el snapshot de Auth residen en volúmenes distintos. [Compose real, líneas 1–15 y 37–80](../compose.yaml#L1) · [Compose emulado, líneas 1–60](../compose.emulator.yaml#L1) · [Plantilla](../.env.example) |
 | Arranque y salud | PostgreSQL usa `pg_isready`. Express espera a PostgreSQL y, en emulado, también a Firebase, y migra antes de escuchar. Nginx espera la salud de Express y comprueba la API por el proxy. La salud continuada de Express comprueba PostgreSQL. El healthcheck de Firebase es independiente de la respuesta `/api/health`. [Dependencias y checks, líneas 16–24 y 49–72](../compose.yaml#L16) · [Checks Firebase, líneas 25–28 y 50–55](../compose.emulator.yaml#L25) · [Salud de API, líneas 44–46](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/app.ts#L44) |
-| Operación futura | Agregar Collector, Loki, Tempo, Prometheus y Grafana en un perfil opcional con red dedicada, retención corta, almacenamiento propio y Grafana en loopback. El perfil deja a la pila base operativa por sí sola. [Diseño y estimaciones](observabilidad.md#alcance-docker-y-costes-previstos) |
+| Operación futura | Agregar Collector, Loki, Tempo, Prometheus y Grafana en un perfil opcional con red dedicada, retención corta, almacenamiento propio y Grafana en loopback. El perfil deja a la pila base operativa por sí sola. [Diseño y estimaciones](observabilidad.md#retención-y-límites) |
 
 Se confirmó por consulta de catálogo que el rol empleado por la API en la pila emulada tiene privilegio de superusuario de PostgreSQL. El rol viene de `POSTGRES_USER` y se usa también como `PGUSER`. La red privada restringe la exposición, aunque no limita el alcance del rol de aplicación dentro de PostgreSQL. Separar roles de bootstrap, migración y uso ordinario corresponde a la Fase 17. [Roles en Compose, líneas 19–36](../compose.emulator.yaml#L19) · [Lectura de catálogo](screenshots/fase-01/verificacion-entorno.txt)
 
@@ -189,5 +191,7 @@ Seguimiento de las fases 12 a 15. **OBS-001** cerrado con registros estructurado
 Seguimiento de las fases 16 y 17. **AUTH-002** cerrado tras comprobar el fallo parcial, el bloqueo vigente de ADMIN y el reintento. **AUTH-001** validado en emulador y con dobles, con Firebase real pendiente. **DOCKER-001** cerrado para el entorno emulado mediante salud SQL, healthcheck propio de Auth y comprobación de su indisponibilidad y recuperación. **DOCKER-003** cerrado en la pila habitual emulada y el laboratorio mediante separación efectiva de roles y DDL rechazado con `42501`. TEST-001 y TEST-002 se conservan para la Fase 18. [Autenticación](autenticacion.md) · [Infraestructura](infraestructura.md)
 
 ## Cierre de la auditoría
+
+En las fases 18 a 20 se revisaron los **22 hallazgos** de la tabla original. **TEST-001** se cerró con la matriz por requisito y la regresión integral desde un checkout limpio. **TEST-002** se cerró tras rechazar destinos protegidos y observar que CP15 reinició solo el PostgreSQL y el Auth Emulator del laboratorio. Playwright también valida el proyecto antes de ejecutar casos. **AUTH-001** queda como único hallazgo abierto. Afecta la evidencia de firma, audiencia, renovación y revocación reales. El procedimiento local requiere un proyecto y sesiones de prueba autorizados. [Matriz](matriz-cumplimiento.md) · [Pruebas definitivas](screenshots/fase-18/regresion.txt) · [CP15](screenshots/fase-18/cp15.txt) · [Firebase real](screenshots/fase-18/firebase-real.txt)
 
 La auditoría revisó el código y las dependencias declaradas, sin escaneo de dependencias por CVE ni ensayos destructivos. Las garantías del Firebase real, los límites bajo carga, la recuperación por pérdida de volumen y las propiedades del historial futuro permanecen fuera de la evidencia. La auditoría de publicación comprueba archivos candidatos y enlaces. Los metadatos heredados tienen el alcance ya registrado en Fase 00. El historial queda preservado y cualquier publicación requiere aprobación. [Fase 00](screenshots/fase-00/README.md) · [Plan actualizado](plan-implementacion.md)

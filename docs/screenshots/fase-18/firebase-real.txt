@@ -1,0 +1,9 @@
+ConfiguraciÃ³n .env.real en SecureTask: False.
+Proyecto del original identificado en metadatos: True.
+Montaje privado original declarado: True. Referencia resoluble en el host: True.
+Claves web reconocibles en archivos locales del original: 4/4. SÃ³lo se registraron nombres de variables.
+Puertos 18087 y 13002 libres para una prueba real local: True.
+El montaje privado corresponde al entorno original. El archivo de cuenta de servicio no se abriÃ³ ni se copiÃ³.
+La opciÃ³n Google usa signInWithPopup del SDK web y se muestra en modo real. Su habilitaciÃ³n en el proveedor requiere confirmaciÃ³n de Firebase Console.
+El modo real puede usar un proyecto Compose y un volumen SQL separados; bootstrap, migraciones y perfil de observabilidad se comparten con el emulador.
+Sin peticiÃ³n al proveedor ni operaciones sobre cuentas reales. AUTH-001 abierto.

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import { inspectLab } from './test-target.mjs';
 
 // Es el proyecto desechable documentado para las suites PostgreSQL de ACID y LSP.
 const project = 'securetask-p2-acid-validation';
@@ -68,6 +69,7 @@ async function waitFor(path, token) {
   throw new Error('El servicio desechable no se recuperó dentro del plazo.');
 }
 
+inspectLab(project);
 inspect('postgres', 'pg_demo_data');
 const firebase = inspect('firebase', 'firebase_demo_data');
 const frontend = inspect('frontend');

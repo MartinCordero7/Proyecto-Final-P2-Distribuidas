@@ -1,13 +1,15 @@
 import { defineConfig } from '@playwright/test';
-import { existsSync } from 'node:fs';
-import { loadEnvFile } from 'node:process';
+import { inspectLab, labAuth, labOrigin, labProject } from './scripts/test-target.mjs';
 
-if (existsSync('.env')) loadEnvFile();
+if (process.env.APP_ORIGIN !== labOrigin || process.env.SECURETASK_TEST_AUTH_URL !== labAuth) {
+  throw new Error('Playwright requiere las URLs explícitas del laboratorio. Consulta docs/pruebas.md.');
+}
+inspectLab(labProject);
 
 export default defineConfig({
   testDir: './tests/e2e',
   use: {
-    baseURL: process.env.APP_ORIGIN ?? 'http://localhost:18084',
+    baseURL: labOrigin,
     browserName: 'chromium',
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE },
     viewport: { width: 1440, height: 960 },

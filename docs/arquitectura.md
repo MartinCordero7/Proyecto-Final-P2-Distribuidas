@@ -1,4 +1,6 @@
-# Arquitectura base de SecureTask 2.0
+# Arquitectura de SecureTask 2.0
+
+SecureTask usa una arquitectura cliente-servidor con un backend monolítico modular. El [diagrama general](../README.md#arquitectura) distingue el plano de aplicación, los trabajos SQL y las señales opcionales.
 
 ## Responsabilidades
 
@@ -10,6 +12,9 @@
 | Adaptadores del backend | Firebase Admin verifica tokens y consulta perfiles y claims. El repositorio PostgreSQL ejecuta consultas de tareas. |
 | PostgreSQL | Tareas versionadas, historial de cambios efectivos de estado y registro de migraciones. Cada tarea conserva el UID del propietario. |
 | Firebase Authentication | Identidades, proveedores de acceso, sesiones y claims administrativos. |
+| `db-bootstrap` y `db-migrate` | Trabajos puntuales antes de abrir la API. Preparan roles y esquema con credenciales separadas de `securetask_app`. |
+| Pino y OpenTelemetry | Instrumentación en el proceso Express. Emiten campos depurados y propagan el contexto de traza. |
+| Collector, Loki, Prometheus, Tempo y Grafana | Servicios opcionales de transporte, almacenamiento y visualización de señales. |
 
 ## Flujo de una solicitud protegida
 
@@ -31,13 +36,13 @@ Desde la Fase 05, las rutas personales se registran en el mismo router con capac
 
 ## Punto de composición del backend
 
-En la Fase 06, `server.ts` crea `pg.Pool`, inicializa Firebase Admin y migra la base antes de escuchar. Luego construye `TaskRepository` y la función SQL de salud con ese pool. El mismo SDK satisface los contratos propios de verificación, consulta y listado. `createApp` recibe las capacidades mediante `AppDependencies` y las distribuye a los routers y guardias. Al terminar, `server.ts` cierra Express y el pool. [Diagrama editable de composición y dependencias](screenshots/fase-06/composicion-backend.drawio) · [Arranque](../backend/src/server.ts) · [Contratos](../backend/src/app.ts#L12)
+`server.ts` inicializa Firebase Admin, crea el pool de `securetask_app` y comprueba el rol y las tablas antes de escuchar. Construye `TaskRepository` y la función SQL de salud con ese pool. El SDK satisface los contratos de verificación, consulta y listado. `createApp` distribuye esas capacidades a los routers y guards. El cierre de Express libera el pool y los proveedores de telemetría. [Arranque](../backend/src/server.ts) · [Contratos](../backend/src/app.ts#L12) · [Diagrama histórico editable de DIP](screenshots/fase-06/composicion-backend.drawio)
 
 En la Fase 17, Docker ejecuta `db-bootstrap` y `db-migrate` antes de Express. `server.ts` sigue siendo el punto de composición, usando solo `securetask_app`. La salud SQL y la vida del emulador se comprueban por separado. [Infraestructura y roles](infraestructura.md) · [Flujo de autenticación](autenticacion.md)
 
 ## Fronteras de errores
 
-El middleware central de Express entrega el contrato HTTP. Las fronteras PostgreSQL y Firebase identifican fallos de dependencia sin pasar sus mensajes al cliente. El compromiso de versión, la validación y el control por propietario conservan sus respuestas. Salud devuelve HTTP 503 si se reconoce indisponibilidad PostgreSQL y 500 cuando el fallo es inesperado. [Flujo de manejo de excepciones](excepciones.md)
+El middleware central de Express entrega el contrato HTTP. Las fronteras PostgreSQL y Firebase identifican fallos de dependencia sin pasar sus mensajes al cliente. Una versión obsoleta produce HTTP 409. Salud devuelve HTTP 503 si se reconoce indisponibilidad de PostgreSQL y 500 cuando el fallo es inesperado. [Flujo de manejo de excepciones](excepciones.md)
 
 ## Observabilidad
 

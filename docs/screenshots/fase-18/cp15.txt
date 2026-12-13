@@ -1,0 +1,13 @@
+TEST-002. Antes de la Fase 18, CP15 podía reiniciar securetask-p2-emulator aunque el origen apuntara a otra pila.
+Nueve casos automatizados prueban selección explícita, rechazo de argumentos y proyectos, etiquetas, volúmenes, puertos y modo emulador. El archivo de prueba usa un doble de la CLI Docker.
+Además, la invocación real se probó con destinos protegidos y sin argumento:
+securetask-p2-emulator: rechazado antes de invocar Docker.
+securetask-real: rechazado antes de invocar Docker.
+securetask-demo: rechazado antes de invocar Docker.
+proyecto-inexistente: rechazado antes de invocar Docker.
+Sin --project: rechazado antes de invocar Docker.
+CP15: destino comprobado, securetask-p2-acid-validation, puertos y volúmenes locales.
+CP15: destino comprobado, securetask-p2-acid-validation, puertos y volúmenes locales.
+CP15 aprobado: sólo reiniciaron PostgreSQL y Auth Emulator del laboratorio. Mismo UID y misma tarea.
+El ejecutor verificó los IDs y el cambio de StartedAt de PostgreSQL y Auth Emulator. Backend y frontend conservaron ID y StartedAt. Las instantáneas externas protegidas permanecieron iguales.
+Playwright rechazó APP_ORIGIN=http://localhost:18084 durante la carga de configuración, incluso con --list. Con las URLs del laboratorio se ejecutaron sus 19 casos en cada perfil.

@@ -1,0 +1,21 @@
+Demostraciones técnicas ejecutadas en checkout limpio con datos sintéticos. No fue un ensayo de exposición oral.
+Preparación de cuentas y tareas: 1,3 s en el ensayo aprobado.
+Se detectó HTTP 429 al ejecutar la preparación inmediatamente después de toda la carga. El preparador ahora respeta Retry-After (hasta 60 segundos) y los comandos del guion reservan la ventana del limitador.
+El primer comando con alternancias de regex usó npm.cmd y Windows interpretó la barra vertical. Las selecciones compuestas se reprodujeron con la CLI directa de Vitest.
+Tiempos de comandos medidos:
+rehearsal-solid : 3.4 s; código 0
+rehearsal-acid : 2.4 s; código 0
+rehearsal-errors : 2.5 s; código 0
+rehearsal-privilege : 2.3 s; código 0
+rehearsal-srp : 3.8 s; código 0
+cp15-validate : 0.7 s; código 0
+cp15 : 12 s; código 0
+durability : 25.6 s; código 0
+recovery : 42.6 s; código 0
+observability : 78 s; código 0
+Ingreso USER hasta panel protegido: 270 ms.
+Cambio de estado desde la interfaz, HTTP 200: 42 ms.
+Señales consultables desde el cambio en la interfaz: Loki 1658 ms, Prometheus 7348 ms, Tempo 1684 ms.
+Dashboard aprovisionado comprobado en Chromium, paneles Solicitudes y Rendimiento visibles.
+El recorrido asigna hasta 20 s a la aparición de señales y usa como respaldo los resultados de recuperación y durabilidad.
+Presupuesto de exposición: 14 min 25 s de guion y 35 s de reserva. Los tiempos dependen del equipo y el estado de los servicios.

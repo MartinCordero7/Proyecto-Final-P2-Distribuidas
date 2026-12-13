@@ -1,0 +1,22 @@
+Ejecución desde el checkout limpio con los cambios de pruebas de las fases 18 a 20.
+TypeScript, Vite y comprobación de tipos estrictos aprobados. Vite conserva los avisos heredados de directivas de React Router; npm avisó sobre paquetes transitivos de OpenTelemetry deprecados.
+Vitest: 124 casos únicos en 12 archivos, incluidos 9 casos nuevos de seguridad del destino CP15.
+Playwright final sin observabilidad: 19 passed (14.6s).
+Playwright final con observabilidad: 19 passed (14.5s).
+Los 19 casos de Playwright son los mismos en ambos modos. También aprobaron las dos corridas preliminares antes de activar la guarda de Playwright. Las pruebas focalizadas del ensayo repiten subconjuntos y se contabilizan aparte.
+Vitest incluyó SRP, filtros OCP, contratos LSP en memoria y PostgreSQL, ISP, DIP, ACID, excepciones y 16 verificaciones SQL de mínimo privilegio.
+Playwright aislado comprobó registro, login, CRUD, historial, 409 y conservación de borrador, salida, roles, filtros y paginación, y propiedad.
+HTTP 400, 401, 403, 404, 409, 500 y 503 comprobados entre las suites. La Fase 16 conserva el status observado del retiro de ADMIN.
+CP15 aprobada. DUR-CP01 a CP05 aprobaron con PostgreSQL real. El checkout recuperó tareas e historial tras reinicio, recreación y SIGKILL.
+PostgreSQL detenido: salud HTTP 503 y ruta protegida HTTP 503. Auth Emulator detenido: salud SQL HTTP 200, ruta protegida HTTP 503 y consulta sin token HTTP 401. Ambos recuperaron HTTP 200 en sus rutas habituales.
+Con observabilidad delegada, se comprobaron Collector, Prometheus, Loki, Tempo y las tres fuentes de Grafana. El servicio mantuvo las escrituras al detener cada servicio de observabilidad por separado.
+DUR-CP01/03/04 reinicio, SQL y API · contenedor fcd381fda469 · volumen idéntico · versión 3 · 2 eventos · SHA-256 7894bc8072bb4630c15a5ad571488d41d7e7277e472369cb1e32495a4151c6dc
+DUR-CP02/03/04 recreación, SQL y API · contenedor efd689861250 · volumen idéntico · versión 3 · 2 eventos · SHA-256 7894bc8072bb4630c15a5ad571488d41d7e7277e472369cb1e32495a4151c6dc
+DUR-CP05 SIGKILL y recuperación, SQL y API · contenedor efd689861250 · volumen idéntico · versión 3 · 2 eventos · SHA-256 7894bc8072bb4630c15a5ad571488d41d7e7277e472369cb1e32495a4151c6dc
+MET-CP01–09 incrementos observados {"http400":1,"http409":1,"durations":4,"commits":1,"rollbacks":1,"conflicts":1,"dependency":2,"stateChanges":1}
+Continuidad de negocio sin collector: HTTP 201
+Continuidad de negocio sin loki: HTTP 201
+Continuidad de negocio sin prometheus: HTTP 201
+Continuidad de negocio sin tempo: HTTP 201
+Continuidad de negocio sin grafana: HTTP 201
+Fuentes y dashboard después de recrear Grafana. Señales consultables después de reiniciar almacenes.
