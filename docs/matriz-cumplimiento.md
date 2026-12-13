@@ -1,10 +1,10 @@
 # Matriz de cumplimiento de SecureTask 2.0
 
-Estado tras la Fase 01, sobre el commit de referencia `2881e14449c9ec12a4782971fe5a33cb46f7747a`. La [auditoría técnica](auditoria-tecnica.md) registra la evidencia y la [hoja de ruta](plan-implementacion.md) fija los criterios de cierre.
+Estado tras la Fase 02. La [auditoría técnica de la Fase 01](auditoria-tecnica.md) conserva el diagnóstico de referencia y la [hoja de ruta](plan-implementacion.md) fija los criterios de cierre.
 
 | Requisito académico | Fase | Estado y evidencia |
 | --- | --- | --- |
-| SOLID · Responsabilidad única identificada con comentarios en el código | 01 y 02 | Parcialmente cumplido. `tasks.ts` une validación, transporte y PostgreSQL. SOLID-001. [Diagnóstico y propuesta de Fase 02](solid.md) |
+| SOLID · Responsabilidad única identificada con comentarios en el código | 01 y 02 | Cumplido en el módulo de tareas. SOLID-001 resuelto mediante separación de HTTP, esquemas y PostgreSQL, con tres comentarios SRP y regresión aprobada. [Implementación y defensa](solid.md#implementación-de-la-fase-02) |
 | SOLID · Abierto/cerrado identificado con comentarios en el código | 01 y 03 | No demostrado. Inyección presente y extensión funcional pendiente. SOLID-002. [Diagnóstico](solid.md) |
 | SOLID · Sustitución de Liskov identificada con comentarios en el código | 01 y 04 | No demostrado. Falta una prueba de equivalencia entre implementaciones. SOLID-003. [Diagnóstico](solid.md) |
 | SOLID · Segregación de interfaces identificada con comentarios en el código | 01 y 05 | Parcialmente cumplido. Guards específicos y contratos amplios en otros consumidores. SOLID-004. [Diagnóstico](solid.md) |
@@ -26,4 +26,4 @@ Estado tras la Fase 01, sobre el commit de referencia `2881e14449c9ec12a4782971f
 | Demostración funcional | 00, 01, 18 y 20 | Flujo base verificado dos veces en emulador. Demostración de requisitos nuevos pendiente. [Pruebas](auditoria-tecnica.md#pruebas-y-ejecución) |
 | Defensa de máximo 15 minutos | 20 | Pendiente de verificación. |
 
-Consulta el [registro de la Fase 00](screenshots/fase-00/README.md) y la [evidencia de infraestructura de la Fase 01](screenshots/fase-01/verificacion-entorno.txt).
+Consulta el [registro de la Fase 00](screenshots/fase-00/README.md), la [evidencia de infraestructura de la Fase 01](screenshots/fase-01/verificacion-entorno.txt) y las [pruebas de la Fase 02](pruebas.md#fase-02--regresión-del-módulo-de-tareas).

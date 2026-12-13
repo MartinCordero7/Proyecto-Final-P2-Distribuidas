@@ -1,6 +1,49 @@
-# Pruebas y evidencias heredadas de SecureTask
+# Pruebas y evidencias de SecureTask 2.0
 
-Este registro describe la práctica original en el commit `c70fa31fd747663b610c0e6e86e613882d4f2224`. Consulta los [resultados de SecureTask 2.0](screenshots/fase-00/README.md) para la ejecución en el entorno independiente.
+## Fase 02 · Regresión del módulo de tareas
+
+La validación usó `securetask-p2-fase02-validation`, con web en 18085, Auth en 9299 y consola en 4002. El proyecto temporal tuvo su propia red de aplicación, red de datos y volúmenes de PostgreSQL y Auth Emulator. Se usaron cuentas sintéticas y se retiraron los recursos temporales al finalizar.
+
+| Ejecución | Resultado real |
+| --- | --- |
+| Línea base `5540109d4d7713dc3a3a71fe3237f14124f00ef6` | Vitest 9/9 y Playwright 12/12 con capturas habilitadas. |
+| Caracterización contra la imagen base | 5/5 en `tasks.spec.ts` y `admin.spec.ts` tras agregar las aserciones y antes de modificar el backend. |
+| `npm run build` después del cambio | TypeScript backend y frontend aprobados. Vite produjo la compilación web con advertencias sobre directivas de React Router. |
+| Vitest después del cambio | 9/9 en tres archivos. La suite de esquemas importa `task-input.ts`. |
+| Playwright después del cambio | 13/13 con capturas habilitadas. Pasaron las 12 pruebas existentes y una de caracterización adicional. |
+| CP15 y salud | CP15 aprobada con `--external-restart` sobre la pila temporal. `GET /api/health` respondió HTTP 200 y `status: ok`. |
+
+El caso añadido cubre `Location` y valores predeterminados al crear, UUID y parche inválidos (400), parche propio (200), consulta posterior y borrado sin cuerpo (204). CP11 ahora verifica tanto 404 como `NOT_FOUND` en lectura, edición y borrado ajenos. CP13 añade página inválida (400) y una página vacía en el límite admitido (200 con `hasNext: false`). CP06–CP07 y CP12 conservan el rechazo anónimo (401) y el rechazo de USER en rutas administrativas (403). El orden de los listados se comprobó conservando las cláusulas SQL de la línea base. [Tareas](../tests/e2e/tasks.spec.ts#L33) · [Administración](../tests/e2e/admin.spec.ts#L22) · [Estructura y resultados](screenshots/fase-02/estructura-y-pruebas.txt) · [Respuestas HTTP observadas](screenshots/fase-02/contrato-http.txt)
+
+### Reproducir la demostración de parche
+
+En una sesión nueva de PowerShell y desde la raíz, comprueba que 18085, 9299 y 4002 estén libres y que el proyecto `securetask-p2-srp-demo` esté disponible. Usa Node.js, Docker y Chromium de Playwright. Los volúmenes del proyecto de demostración son desechables.
+
+```powershell
+$env:APP_PORT = '18085'
+$env:APP_ORIGIN = 'http://localhost:18085'
+$env:FIREBASE_AUTH_PORT = '9299'
+$env:FIREBASE_UI_PORT = '4002'
+$env:SECURETASK_TEST_AUTH_URL = 'http://localhost:9299'
+$env:EMULATOR_POSTGRES_PASSWORD = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+if ($LASTEXITCODE -ne 0 -or -not $env:EMULATOR_POSTGRES_PASSWORD) { throw 'No se pudo preparar la contraseña temporal' }
+$demo = @('compose', '-p', 'securetask-p2-srp-demo', '-f', 'compose.yaml', '-f', 'compose.emulator.yaml')
+try {
+    docker @demo up --build -d --wait
+    if ($LASTEXITCODE -ne 0) { throw 'No arrancó la pila de demostración' }
+    npm.cmd run test:e2e -- tasks.spec.ts
+    if ($LASTEXITCODE -ne 0) { throw 'La demostración detectó una regresión' }
+} finally {
+    docker @demo down --volumes
+    Remove-Item Env:EMULATOR_POSTGRES_PASSWORD
+}
+```
+
+Si Chromium está instalado en la caché local del proyecto, establece `$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $PWD '.local/playwright'` antes de la prueba. Para añadir CP15 mientras la pila temporal sigue activa, ejecuta `npm run test:persistence -- --external-restart`. Cuando el script indique que guardó la tarea, usa `docker @demo stop` y `docker @demo up -d --wait` en una terminal con la misma configuración y luego reanuda la prueba. La ruta automática de CP15 apunta al proyecto habitual. [Demostración y recorrido por el código](solid.md#demostración-reproducible-con-patch)
+
+## Referencia histórica de la práctica original
+
+Los resultados siguientes pertenecen al proyecto base en el commit `c70fa31fd747663b610c0e6e86e613882d4f2224`. La [Fase 00](screenshots/fase-00/README.md) registra la primera ejecución del entorno independiente.
 
 ## Pruebas automatizadas con Firebase Authentication Emulator
 

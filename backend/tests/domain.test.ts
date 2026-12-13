@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFirebaseConfig } from '../src/firebase.js';
 import { roleFor } from '../src/auth.js';
-import { createTask, updateTask } from '../src/tasks.js';
+import { createTask, updateTask } from '../src/task-input.js';
 
 describe('validación de tareas', () => {
   it('normaliza el título y aplica valores predeterminados', () => {

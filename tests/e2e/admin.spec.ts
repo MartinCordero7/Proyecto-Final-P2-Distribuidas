@@ -38,6 +38,12 @@ test('CP13 ADMIN puede consultar el panel y pierde el acceso al retirar el rol',
     const { idToken } = await emulatorAuth(request, 'signInWithPassword', email, password);
     const headers = bearer(idToken);
     expect((await request.get('/api/admin/tasks', { headers })).status()).toBe(200);
+    const invalidPage = await request.get('/api/admin/tasks?page=0', { headers });
+    expect(invalidPage.status()).toBe(400);
+    expect(await invalidPage.json()).toMatchObject({ error: { code: 'INVALID_INPUT' } });
+    const lastPage = await request.get('/api/admin/tasks?page=100000', { headers });
+    expect(lastPage.status()).toBe(200);
+    expect(await lastPage.json()).toEqual({ data: { items: [], hasNext: false } });
     expect((await request.get('/api/admin/users', { headers })).status()).toBe(200);
     await changeRole('revoke', account.localId);
     const retired = await request.get('/api/admin/stats', { headers });

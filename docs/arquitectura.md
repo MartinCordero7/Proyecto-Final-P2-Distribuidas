@@ -20,6 +20,8 @@
 
 Las operaciones de escritura sobre una tarea son sentencias SQL individuales. La migración y su registro usan una transacción y un bloqueo consultivo de PostgreSQL para evitar que dos instancias la apliquen simultáneamente.
 
+Desde la Fase 02, `tasksRouter` recibe la solicitud y el UID autenticado, `task-input.ts` valida las entradas y `TaskRepository` ejecuta las consultas. La composición y los listados administrativos permanecen en `app.ts` dentro del mismo proceso Express. [Router](../backend/src/tasks.ts#L8) · [Esquemas](../backend/src/task-input.ts#L14) · [Repositorio](../backend/src/task-repository.ts#L19)
+
 ## Redes y modos
 
 | Modo | Identidad | Redes y datos |

@@ -1,0 +1,15 @@
+Fase 02 | Contrato HTTP observado en securetask-p2-fase02-validation
+Origen temporal: http://localhost:18085
+
+GET salud -> HTTP 200 | status=ok
+GET lista anónima -> HTTP 401 | UNAUTHENTICATED
+GET listado ADMIN con rol USER -> HTTP 403 | FORBIDDEN
+POST válida -> HTTP 201 | Location coincide con el recurso, título recortado
+GET listado propio -> HTTP 200 | contiene la tarea creada
+PATCH propia con cuerpo vacío -> HTTP 400 | INVALID_INPUT
+PATCH propia con cambio parcial -> HTTP 200 | status=completed, priority=high conservada
+GET de tarea ajena -> HTTP 404 | NOT_FOUND
+PATCH de tarea ajena -> HTTP 404 | NOT_FOUND
+DELETE de tarea ajena -> HTTP 404 | NOT_FOUND
+GET propia después de los rechazos -> HTTP 200 | datos iguales al PATCH confirmado
+DELETE propia -> HTTP 204 | cuerpo vacío

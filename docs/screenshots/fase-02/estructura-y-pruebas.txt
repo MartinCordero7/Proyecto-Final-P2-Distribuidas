@@ -1,0 +1,28 @@
+Fase 02 | Estructura y registro de validación
+Base: 5540109d4d7713dc3a3a71fe3237f14124f00ef6
+Pila de prueba: securetask-p2-fase02-validation
+Puertos locales: 18085 (web), 9299 (Auth), 4002 (consola Auth)
+
+Archivos verificados en el código
+backend/src/tasks.ts:6                Comentario SRP y router HTTP
+backend/src/task-input.ts:3           Comentario SRP y esquemas Zod
+backend/src/task-repository.ts:17     Comentario SRP y repositorio SQL
+
+Resultados de la comparación con el commit base
+Router: cuerpos de los handlers idénticos.
+Entrada: esquemas Zod, enumeraciones y paginación idénticos.
+Repositorio: implementación SQL idéntica tras normalizar alias de tipos.
+Se verificó la separación de dependencias y la presencia de tres comentarios SRP.
+
+Resumen de salidas de ejecución
+Línea base: Vitest 9/9. Playwright 12/12.
+Caracterización sobre el backend base: tasks.spec.ts y admin.spec.ts, 5/5.
+Fase 02: npm run build completado (tsc backend, tsc frontend, Vite).
+Fase 02: Vitest 9/9 en 3 archivos.
+Fase 02: Playwright 13/13 (12 existentes y 1 caracterización adicional).
+CP11: aprobada en la pila temporal.
+CP15: aprobada tras stop/up externo de la pila temporal.
+GET /api/health: HTTP 200, status=ok.
+
+La prueba de persistencia mantuvo el UID y la tarea entre reinicios.
+Las respuestas HTTP observadas están en contrato-http.txt.

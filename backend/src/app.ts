@@ -7,13 +7,14 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { authenticate, requireAdmin, roleFor } from './auth.js';
 import { handleError, HttpError, missing } from './errors.js';
-import { TaskRepository, tasksRouter } from './tasks.js';
+import { taskPageQuery } from './task-input.js';
+import { TaskRepository } from './task-repository.js';
+import { tasksRouter } from './tasks.js';
 
 type FirebaseAuth = Pick<Auth, 'verifyIdToken' | 'getUser' | 'listUsers'>;
 type Dependencies = { db: Pick<Pool, 'query'>; auth: FirebaseAuth; origin: string; behindProxy?: boolean };
 const pageSize = 25;
 const userQuery = z.strictObject({ cursor: z.string().min(1).max(4096).optional() });
-const taskQuery = z.strictObject({ page: z.coerce.number().int().min(1).max(100000).default(1) });
 
 async function countUsers(auth: FirebaseAuth) {
   let total = 0;
@@ -81,7 +82,7 @@ export function createApp({ db, auth, origin, behindProxy = false }: Dependencie
     res.json({ data: { items, nextCursor: page.pageToken ?? null } });
   });
   admin.get('/tasks', async (req, res) => {
-    const { page } = taskQuery.parse(req.query);
+    const { page } = taskPageQuery.parse(req.query);
     res.json({ data: await tasks.listSystem(page, pageSize) });
   });
   admin.get('/stats', async (_req, res) => {

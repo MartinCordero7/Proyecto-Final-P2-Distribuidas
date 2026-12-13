@@ -48,10 +48,51 @@ test('CP11 el propietario lo decide el backend y los demás reciben 404', async 
   const headers = bearer(other.idToken);
   const listed = await request.get('/api/tasks', { headers });
   expect(await listed.json()).toEqual({ data: [] });
-  expect((await request.get(path, { headers })).status()).toBe(404);
-  expect((await request.patch(path, { headers, data: { title: 'Otro título' } })).status()).toBe(404);
-  expect((await request.delete(path, { headers })).status()).toBe(404);
+  const denied = [
+    await request.get(path, { headers }),
+    await request.patch(path, { headers, data: { title: 'Otro título' } }),
+    await request.delete(path, { headers }),
+  ];
+  for (const response of denied) {
+    expect(response.status()).toBe(404);
+    expect(await response.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+  }
   const ownerRead = await request.get(path, { headers: bearer(owner.idToken) });
   expect((await ownerRead.json()).data.title).toBe('Tarea personal');
   expect((await request.delete(path, { headers: bearer(owner.idToken) })).status()).toBe(204);
+});
+
+test('SRP conserva Location, la validación del PATCH y el DELETE sin cuerpo', async ({ request }) => {
+  const owner = await emulatorAuth(request, 'signUp', testEmail('contrato-tareas'), testPassword());
+  const headers = bearer(owner.idToken);
+  const created = await request.post('/api/tasks', {
+    headers, data: { title: '  Preparar revisión  ', priority: 'high' },
+  });
+  expect(created.status()).toBe(201);
+  const { data: task } = await created.json();
+  expect(task).toMatchObject({
+    ownerUid: owner.localId, title: 'Preparar revisión', description: '', priority: 'high', status: 'pending',
+  });
+  const path = `/api/tasks/${task.id}`;
+  expect(created.headers().location).toBe(path);
+
+  const malformedId = await request.patch('/api/tasks/id-invalido', { headers, data: { status: 'completed' } });
+  expect(malformedId.status()).toBe(400);
+  expect(await malformedId.json()).toMatchObject({ error: { code: 'INVALID_INPUT' } });
+
+  const emptyPatch = await request.patch(path, { headers, data: {} });
+  expect(emptyPatch.status()).toBe(400);
+  expect(await emptyPatch.json()).toMatchObject({ error: { code: 'INVALID_INPUT' } });
+
+  const patched = await request.patch(path, { headers, data: { status: 'completed' } });
+  expect(patched.status()).toBe(200);
+  const { data: updated } = await patched.json();
+  expect(updated).toEqual({ ...task, status: 'completed', updatedAt: expect.any(String) });
+  const read = await request.get(path, { headers });
+  expect(read.status()).toBe(200);
+  expect(await read.json()).toEqual({ data: updated });
+
+  const removed = await request.delete(path, { headers });
+  expect(removed.status()).toBe(204);
+  expect(await removed.text()).toBe('');
 });
