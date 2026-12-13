@@ -1,0 +1,84 @@
+Evidencia de pruebas · Fase 05
+Referencia Git: a2735e43d49e8e15adf39b740fe6356446c29f09
+Pila de escritura: securetask-p2-fase05-validation con volúmenes independientes.
+Puertos locales: web 18085, Auth Emulator 9299, UI emulada 4002, PostgreSQL 15434.
+
+Regresión inicial
+Test Files  5 passed (5)
+Tests  42 passed (42)
+15 passed (9.5s)
+
+Compilación final
+npm.cmd run build → código 0, TypeScript del backend y Vite del frontend.
+tsc --noEmit --strict --target ES2023 --module NodeNext --esModuleInterop --skipLibCheck backend/tests/isp.test.ts backend/tests/task-repository-contract.test.ts → código 0.
+Vite emitió avisos MODULE_LEVEL_DIRECTIVE de las dependencias React Router.
+
+Vitest final con SECURETASK_LSP_POSTGRES=1
+Test Files  6 passed (6)
+Tests  49 passed (49)
+
+ISP · Dobles mínimos y comprobación de firmas
+✓ backend/tests/isp.test.ts > ISP-CP01 atiende las consultas personales con solo list y read 149ms
+✓ backend/tests/isp.test.ts > ISP-CP02 crea, actualiza y elimina con solo create, update y remove 97ms
+✓ backend/tests/isp.test.ts > ISP-CP03 countUsers recibe un doble que solo expone listUsers 1ms
+✓ backend/tests/isp.test.ts > ISP-CP04 countUsers sigue el cursor y suma todas las páginas 1ms
+✓ backend/tests/isp.test.ts > ISP-CP05 countUsers devuelve cero cuando no hay usuarios 0ms
+✓ backend/tests/isp.test.ts > ISP-CP06 los consumidores ADMIN reciben solo su operación de consulta 27ms
+✓ backend/tests/isp.test.ts > ISP-CP07 las firmas de los consumidores declaran solo las operaciones requeridas 1ms
+
+ISP-CP08 · LSP memoria 14/14 y PostgreSQL real 14/14
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP01 crea una tarea con los datos validados y el propietario 10ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP02 recupera la tarea propia por su UUID 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP03 lista solamente las tareas del propietario 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP04 devuelve ausencia al consultar una tarea ajena 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP05 rechaza una edición ajena y conserva la tarea 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP06 rechaza un borrado ajeno y conserva la tarea 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP07 aplica el parche propio y conserva los campos omitidos 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP08 devuelve ausencia para un UUID inexistente 0ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP09 devuelve ausencia al editar un UUID inexistente 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP10 elimina una tarea propia existente 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP11 distingue el borrado exitoso de los intentos posteriores 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP12 devuelve una lista vacía para el propietario sin tareas 0ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP13 ordena por fecha descendente y desempata por UUID descendente 13ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP14 devuelve copias que no modifican el almacenamiento por referencia 1ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP01 crea una tarea con los datos validados y el propietario 8ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP02 recupera la tarea propia por su UUID 10ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP03 lista solamente las tareas del propietario 12ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP04 devuelve ausencia al consultar una tarea ajena 5ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP05 rechaza una edición ajena y conserva la tarea 9ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP06 rechaza un borrado ajeno y conserva la tarea 6ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP07 aplica el parche propio y conserva los campos omitidos 8ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP08 devuelve ausencia para un UUID inexistente 2ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP09 devuelve ausencia al editar un UUID inexistente 5ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP10 elimina una tarea propia existente 19ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP11 distingue el borrado exitoso de los intentos posteriores 10ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP12 devuelve una lista vacía para el propietario sin tareas 5ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP13 ordena por fecha descendente y desempata por UUID descendente 9ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP14 devuelve copias que no modifican el almacenamiento por referencia 8ms
+
+Sustitución del consumidor HTTP
+✓ backend/tests/task-repository-contract.test.ts > En memoria > LSP-HTTP01 conserva el CRUD propio y los 404 ajenos o inexistentes en el mismo router 145ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > LSP-HTTP01 conserva el CRUD propio y los 404 ajenos o inexistentes en el mismo router 62ms
+
+Playwright final con SECURETASK_CAPTURE=1; las capturas automatizadas quedaron en el directorio local ignorado.
+✓   1 tests\e2e\admin-filters.spec.ts:25:1 › OCP aplica el estado antes de paginar y conserva el contrato sin filtros (503ms)
+✓   2 tests\e2e\admin-filters.spec.ts:88:1 › OCP combina prioridad y estado en la API y permite limpiar filtros desde el listado (1.2s)
+✓   3 tests\e2e\admin.spec.ts:4:1 › CP12 y CP14 USER sin acceso administrativo ni cambio de rol desde el cliente (495ms)
+✓   4 tests\e2e\admin.spec.ts:22:1 › CP13 ADMIN puede consultar el panel y pierde el acceso al retirar el rol (677ms)
+✓   5 tests\e2e\auth.spec.ts:4:1 › CP01 registro con correo y rol USER (371ms)
+✓   6 tests\e2e\auth.spec.ts:14:1 › CP02 inicio de sesión con credenciales válidas (274ms)
+✓   7 tests\e2e\auth.spec.ts:22:1 › CP03 contraseña incorrecta (281ms)
+✓   8 tests\e2e\auth.spec.ts:30:1 › CP04 cierre de sesión (354ms)
+✓   9 tests\e2e\auth.spec.ts:39:1 › CP05 acceso privado anónimo (194ms)
+✓  10 tests\e2e\auth.spec.ts:45:1 › CP06 y CP07 API sin sesión o con un token inválido (16ms)
+✓  11 tests\e2e\auth.spec.ts:53:1 › recuperación solicitada mediante Firebase Emulator (277ms)
+✓  12 tests\e2e\evidence.spec.ts:13:1 › genera evidencias de la ejecución con Auth Emulator (2.9s)
+✓  13 tests\e2e\tasks.spec.ts:4:1 › CP08, CP09 y CP10 crear, editar, completar y eliminar desde el panel (807ms)
+✓  14 tests\e2e\tasks.spec.ts:33:1 › CP11 el propietario lo decide el backend y los demás reciben 404 (79ms)
+✓  15 tests\e2e\tasks.spec.ts:65:1 › SRP conserva Location, la validación del PATCH y el DELETE sin cuerpo (57ms)
+15 passed (10.2s)
+
+CP15 · Detención y arranque ordenados de la misma pila temporal
+Pila temporal antes del reinicio: GET /api/health -> HTTP 200.
+CP15 aprobado: la identidad y la tarea se conservaron después de reiniciar los servicios.
+Pila temporal después del reinicio: GET /api/health -> HTTP 200.

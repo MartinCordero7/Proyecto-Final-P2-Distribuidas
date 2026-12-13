@@ -1,0 +1,29 @@
+Despliegue local · Fase 05
+Proyecto Compose: securetask-p2-emulator
+
+Al inicio, los contenedores existentes de la pila habitual estaban detenidos.
+Se arrancó esa pila para obtener la referencia antes del despliegue. Tras las
+pruebas aisladas se reconstruyó y recreó únicamente su backend con --no-deps.
+
+Servicio   Contenedor     Estado    Puertos publicados en 127.0.0.1
+backend    06ab54571811   healthy   —
+frontend   035798e55229   healthy   18084 → 8080
+firebase   ab1040d62e0b   healthy   9199 → 9199, 4001 → 4000
+postgres   568999b01e20   healthy   —
+
+Imagen del backend actualizado: sha256:9a80b2cb6d176375cc80a8c1fbc38841eafec8a25f02b19729280e641534bf42
+Artefacto verificado en la imagen: backend/dist/src/admin-handlers.js.
+GET http://localhost:18084/ → HTTP 200
+GET http://localhost:18084/api/health → HTTP 200 {"data":{"status":"ok"}}
+
+El backend usa el servicio postgres y la base habitual securetask_demo. Una
+consulta de solo lectura comparó el recuento y la huella de todas las filas de
+tareas, con el mismo resultado antes y después. Se conservaron las 3 tareas.
+El despliegue conservó los contenedores, imágenes, arranques, montajes y redes
+de frontend, PostgreSQL y Firebase. El backend conservó sus redes.
+
+Los 7 contenedores de securetask-real y securetask-demo conservaron su estado,
+imagen e instantes de ejecución. Ambos proyectos ya estaban detenidos.
+Las escrituras de prueba se ejecutaron en securetask-p2-fase05-validation.
+Al finalizar se retiró esa pila temporal. Se verificó que su etiqueta de
+proyecto quedara sin contenedores, volúmenes ni redes.

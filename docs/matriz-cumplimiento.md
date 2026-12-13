@@ -1,13 +1,13 @@
 # Matriz de cumplimiento de SecureTask 2.0
 
-Estado tras la Fase 04. La [auditoría técnica de la Fase 01](auditoria-tecnica.md) conserva el diagnóstico de referencia y la [hoja de ruta](plan-implementacion.md) fija los criterios de cierre.
+Estado tras la Fase 05. La [auditoría técnica de la Fase 01](auditoria-tecnica.md) conserva el diagnóstico de referencia y la [hoja de ruta](plan-implementacion.md) fija los criterios de cierre.
 
 | Requisito académico | Fase | Estado y evidencia |
 | --- | --- | --- |
 | SOLID · Responsabilidad única identificada con comentarios en el código | 01 y 02 | Cumplido en el módulo de tareas. SOLID-001 resuelto mediante separación de HTTP, esquemas y PostgreSQL, con tres comentarios SRP y regresión aprobada. [Implementación y defensa](solid.md#implementación-de-la-fase-02) |
 | SOLID · Abierto/cerrado identificado con comentarios en el código | 01 y 03 | Cumplido en el filtrado administrativo. SOLID-002 cerrado. La estrategia de prioridad se registró con el mismo compositor, handler y repositorio. [Comparación](screenshots/fase-03/etapas-ocp.txt) |
 | SOLID · Sustitución de Liskov identificada con comentarios en el código | 01 y 04 | Cumplido para tareas personales. SOLID-003 cerrado. PostgreSQL y memoria aprueban los 14 casos del mismo contrato y el mismo escenario HTTP. [Resultados comparados](screenshots/fase-04/contrato-y-consumidor.txt) |
-| SOLID · Segregación de interfaces identificada con comentarios en el código | 01 y 05 | Parcialmente cumplido. Guards específicos y contratos amplios en otros consumidores. SOLID-004. [Diagnóstico](solid.md) |
+| SOLID · Segregación de interfaces identificada con comentarios en el código | 01 y 05 | Cumplido en los consumidores evaluados. SOLID-004 cerrado. Lectura, escritura, consultas ADMIN y recuento usan contratos acotados, probados con dobles mínimos y TypeScript estricto. [Implementación](solid.md#implementación-de-la-fase-05) |
 | SOLID · Inversión de dependencias identificada con comentarios en el código | 01 y 06 | Parcialmente cumplido. Inyección de SDK y pool con dependencia del repositorio concreto. SOLID-005. [Diagnóstico](solid.md) |
 | ACID · Atomicidad mediante un escenario práctico | 01 y 07 | Transacción del migrador identificada. Rollback de negocio no demostrado. ACID-001. [Diagnóstico](acid.md) |
 | ACID · Consistencia mediante un escenario práctico | 01 y 08 | Parcialmente demostrada. Restricciones SQL revisadas y propiedad comprobada por API. Invariantes del historial pendientes. ACID-002. [Diagnóstico](acid.md) |

@@ -1,5 +1,30 @@
 # Pruebas y evidencias de SecureTask 2.0
 
+## Fase 05 · Segregación de interfaces
+
+| Comprobación | Resultado |
+| --- | --- |
+| Regresión de referencia en `a2735e43` | Vitest 42/42 con PostgreSQL y Playwright 15/15. |
+| Compilación | TypeScript del backend, Vite y comprobación TypeScript estricta de las suites ISP y LSP aprobados. |
+| Vitest con PostgreSQL real | 49/49, incluidos ISP-CP01 a ISP-CP07. |
+| ISP-CP08, suite compartida de LSP | PostgreSQL 14/14, memoria 14/14 y LSP-HTTP01 aprobado con ambos. |
+| Playwright con Firebase Emulator y PostgreSQL | 15/15, incluidos CP11, roles USER y ADMIN, filtros y paginación. Se activó el escenario de evidencias en la salida local de pruebas. |
+| Persistencia y salud | CP15 aprobada tras detener y levantar únicamente la pila temporal. HTTP 200 antes y después del reinicio. |
+
+`securetask-p2-fase05-validation` usó redes y volúmenes propios. Las pruebas con dobles mínimos de HTTP usan identidades sintéticas. La regresión E2E comprueba la autenticación en el emulador. [Ejecución y suites](screenshots/fase-05/resultados-pruebas.txt) · [Despliegue habitual](screenshots/fase-05/despliegue.txt)
+
+### Reproducir las pruebas de ISP
+
+Desde la raíz del repositorio, con las dependencias instaladas:
+
+```powershell
+npm.cmd test -- backend/tests/isp.test.ts -t countUsers --reporter=verbose
+npm.cmd test -- backend/tests/isp.test.ts --reporter=verbose
+& '.\node_modules\.bin\tsc.cmd' --noEmit --strict --target ES2023 --module NodeNext --esModuleInterop --skipLibCheck backend/tests/isp.test.ts backend/tests/task-repository-contract.test.ts
+```
+
+La primera ejecución selecciona los tres escenarios de `countUsers`. La segunda ejecuta los siete casos ISP con dobles locales. La tercera comprueba las firmas con TypeScript, incluidas las aserciones de igualdad de ISP-CP07. Para el caso ISP-CP08, [prepara PostgreSQL y ejecuta la suite con ambos adaptadores](#reproducir-la-suite-con-ambos-adaptadores).
+
 ## Fase 04 · Sustitución del repositorio de tareas
 
 Se usó `securetask-p2-fase04-validation`, con web en 18085, Auth en 9299, consola en 4002 y PostgreSQL en `127.0.0.1:15434`. `securetask_lsp_test` tuvo volúmenes y redes temporales propios. El script de integración exige activar `SECURETASK_LSP_POSTGRES=1`, usar esa base y conectarse por loopback. Sin esa variable, Vitest ejecuta los casos en memoria y marca los 15 casos PostgreSQL como omitidos.

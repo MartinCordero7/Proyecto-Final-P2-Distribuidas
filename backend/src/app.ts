@@ -4,28 +4,15 @@ import rateLimit from 'express-rate-limit';
 import type { Auth } from 'firebase-admin/auth';
 import helmet from 'helmet';
 import type { Pool } from 'pg';
-import { z } from 'zod';
-import { authenticate, requireAdmin, roleFor } from './auth.js';
+import { adminStats, listAdminTasks, listAdminUsers, type UserLister } from './admin-handlers.js';
+import { authenticate, requireAdmin } from './auth.js';
 import { handleError, HttpError, missing } from './errors.js';
-import { taskPageQuery } from './task-input.js';
 import { TaskRepository } from './task-repository.js';
 import { tasksRouter } from './tasks.js';
 
-type FirebaseAuth = Pick<Auth, 'verifyIdToken' | 'getUser' | 'listUsers'>;
+type FirebaseAuth = Pick<Auth, 'verifyIdToken' | 'getUser'> & UserLister;
 type Dependencies = { db: Pick<Pool, 'query'>; auth: FirebaseAuth; origin: string; behindProxy?: boolean };
 const pageSize = 25;
-const userQuery = z.strictObject({ cursor: z.string().min(1).max(4096).optional() });
-
-async function countUsers(auth: FirebaseAuth) {
-  let total = 0;
-  let cursor: string | undefined;
-  do {
-    const page = await auth.listUsers(1000, cursor);
-    total += page.users.length;
-    cursor = page.pageToken;
-  } while (cursor);
-  return total;
-}
 
 export function createApp({ db, auth, origin, behindProxy = false }: Dependencies) {
   const app = express();
@@ -60,35 +47,9 @@ export function createApp({ db, auth, origin, behindProxy = false }: Dependencie
 
   const admin = Router();
   admin.use(requireAdmin(auth));
-  admin.get('/users', async (req, res) => {
-    const { cursor } = userQuery.parse(req.query);
-    let page;
-    try {
-      page = await auth.listUsers(pageSize, cursor);
-    } catch (error) {
-      if ((error as { code?: string }).code === 'auth/invalid-page-token') {
-        throw new HttpError(400, 'INVALID_CURSOR', 'El cursor de usuarios no es válido.');
-      }
-      throw error;
-    }
-    const items = page.users.map((user) => ({
-      uid: user.uid,
-      email: user.email ?? null,
-      name: user.displayName ?? null,
-      role: roleFor(user.customClaims?.admin),
-      disabled: user.disabled,
-      createdAt: user.metadata.creationTime,
-    }));
-    res.json({ data: { items, nextCursor: page.pageToken ?? null } });
-  });
-  admin.get('/tasks', async (req, res) => {
-    const { page, ...filters } = taskPageQuery.parse(req.query);
-    res.json({ data: await tasks.listSystem(page, pageSize, filters) });
-  });
-  admin.get('/stats', async (_req, res) => {
-    const [users, taskCounts] = await Promise.all([countUsers(auth), tasks.countByStatus()]);
-    res.json({ data: { users, tasks: taskCounts } });
-  });
+  admin.get('/users', listAdminUsers(auth, pageSize));
+  admin.get('/tasks', listAdminTasks(tasks, pageSize));
+  admin.get('/stats', adminStats(tasks, auth));
   api.use('/admin', admin);
   app.use(() => { throw missing(); });
   app.use(handleError);
