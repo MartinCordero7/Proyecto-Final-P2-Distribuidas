@@ -82,8 +82,8 @@ export function createApp({ db, auth, origin, behindProxy = false }: Dependencie
     res.json({ data: { items, nextCursor: page.pageToken ?? null } });
   });
   admin.get('/tasks', async (req, res) => {
-    const { page } = taskPageQuery.parse(req.query);
-    res.json({ data: await tasks.listSystem(page, pageSize) });
+    const { page, ...filters } = taskPageQuery.parse(req.query);
+    res.json({ data: await tasks.listSystem(page, pageSize, filters) });
   });
   admin.get('/stats', async (_req, res) => {
     const [users, taskCounts] = await Promise.all([countUsers(auth), tasks.countByStatus()]);

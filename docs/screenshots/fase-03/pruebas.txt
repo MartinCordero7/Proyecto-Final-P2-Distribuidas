@@ -1,0 +1,25 @@
+Fase 03 | Resultados observados
+Base: 4347e3f52c3120ee00a6c2d6fa3ec9a1702e0d69
+Pila de pruebas: securetask-p2-fase03-validation
+Web 18085, Auth 9299, consola Auth 4002.
+
+Regresión inicial
+Vitest: 9 passed.
+Playwright: 13 passed.
+Caracterización antes de la Etapa A: el filtro válido de estado obtuvo 400 frente al 200 esperado.
+
+Etapa A
+TypeScript backend: aprobado.
+Vitest: 12 passed.
+Playwright admin-filters.spec.ts: 1 passed con PostgreSQL.
+
+Etapa B
+npm run build: TypeScript backend y frontend, y Vite aprobados.
+Vitest: 12 passed.
+Playwright: 15 passed, incluidos los 13 escenarios previos.
+CP15: identidad y tarea conservadas después del reinicio de la pila temporal.
+GET http://localhost:18085/api/health: HTTP 200, status=ok.
+
+Los dos casos nuevos de Playwright cubrieron filtros y autorización en la API,
+paginación sobre PostgreSQL y el listado y los controles en Chromium.
+Las cinco capturas usan tareas sintéticas y ocultan la identidad y los UID.

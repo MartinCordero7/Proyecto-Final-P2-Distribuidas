@@ -1,4 +1,6 @@
 import type { Pool, QueryResultRow } from 'pg';
+import { taskFilterStrategies } from './task-filter-strategies.js';
+import { composeTaskFilters, type TaskFilterValues } from './task-filters.js';
 import type { CreateTaskInput, UpdateTaskInput } from './task-input.js';
 
 interface Task extends QueryResultRow {
@@ -58,12 +60,38 @@ export class TaskRepository {
     return result.rowCount === 1;
   }
 
-  async listSystem(page: number, size: number) {
-    const result = await this.db.query<Task>(
-      `SELECT ${taskColumns} FROM tasks ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`,
-      [size + 1, (page - 1) * size],
+  async listSystem(page: number, size: number, filters: TaskFilterValues = {}) {
+    const offset = (page - 1) * size;
+    const { where, values } = composeTaskFilters(taskFilterStrategies, filters);
+    if (!where) {
+      const result = await this.db.query<Task>(
+        `SELECT ${taskColumns} FROM tasks ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`,
+        [size + 1, offset],
+      );
+      return { items: result.rows.slice(0, size), hasNext: result.rows.length > size };
+    }
+
+    // El agregado produce una fila aun cuando la página está vacía.
+    const result = await this.db.query<(Task | { id: null }) & { total: string }>(
+      `WITH matching AS NOT MATERIALIZED (
+         SELECT ${taskColumns} FROM tasks ${where}
+       )
+       SELECT page.*, totals.total
+       FROM (SELECT count(*)::text AS total FROM matching) AS totals
+       LEFT JOIN LATERAL (
+         SELECT * FROM matching ORDER BY "createdAt" DESC, id DESC
+         LIMIT $${values.length + 1} OFFSET $${values.length + 2}
+       ) AS page ON true
+       ORDER BY page."createdAt" DESC, page.id DESC`,
+      [...values, size, offset],
     );
-    return { items: result.rows.slice(0, size), hasNext: result.rows.length > size };
+    const total = Number(result.rows[0].total);
+    const items = result.rows.flatMap(row => {
+      if (row.id === null) return [];
+      const { total: _total, ...task } = row;
+      return [task];
+    });
+    return { items, hasNext: offset + items.length < total, total };
   }
 
   async countByStatus() {

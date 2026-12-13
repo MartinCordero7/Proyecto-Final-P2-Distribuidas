@@ -1,5 +1,31 @@
 # Pruebas y evidencias de SecureTask 2.0
 
+## Fase 03 · Filtros administrativos extensibles
+
+Las pruebas con datos se ejecutaron en `securetask-p2-fase03-validation`, con puertos 18085, 9299 y 4002 y volúmenes de PostgreSQL y Auth propios. Chromium usó cuentas y tareas sintéticas. El entorno habitual solo se actualizó después de las pruebas.
+
+| Ejecución | Resultado |
+| --- | --- |
+| Línea base | Vitest 9/9 y Playwright 13/13. La prueba de caracterización nueva obtuvo el 400 esperado en el backend base para el filtro todavía ausente. |
+| Etapa A | TypeScript backend aprobado. Vitest 12/12 y Playwright focalizado 1/1. Estado, paginación, total y errores comprobados con PostgreSQL. |
+| Etapa B | TypeScript backend y frontend, y Vite aprobados. Vitest 12/12 y Playwright 15/15, incluidos los 13 casos previos. |
+| Persistencia y salud | CP15 aprobada con reinicio externo de la pila temporal. Salud HTTP 200 en la pila temporal y la habitual. |
+
+La suite unitaria cubre registro, composición, validación y separación de valores SQL. Las pruebas Playwright pasan por la API real contra PostgreSQL y contrastan cada página filtrada con las tareas del listado original. Cubren filtros individuales y combinados, cero coincidencias, página fuera de rango, sintaxis inválida, autorización 401/403, navegación y limpieza desde la UI. Para repetir solo estos casos, usa `npm.cmd run test:e2e -- admin-filters.spec.ts` con el origen y los puertos de Auth de una pila temporal. Para regenerar las capturas, define `SECURETASK_FILTER_CAPTURE_DIR` con una carpeta local ignorada. [Pruebas unitarias](../backend/tests/task-filters.test.ts) · [Suite de API y UI](../tests/e2e/admin-filters.spec.ts)
+
+| Evidencia | Resultado observado |
+| --- | --- |
+| [Listado sin filtros](screenshots/fase-03/01-sin-filtros.png) | Muestra tareas de varios estados y prioridades. |
+| [Filtro por estado](screenshots/fase-03/02-estado.png) | Completadas, 54 coincidencias. |
+| [Filtro por prioridad](screenshots/fase-03/03-prioridad.png) | Alta, 3 coincidencias. |
+| [Combinación](screenshots/fase-03/04-combinados.png) | Completada y Alta, 1 coincidencia. |
+| [Paginación con el total filtrado](screenshots/fase-03/05-paginacion-filtrada.png) | Última página de las 54 coincidencias, con 4 filas y Siguiente deshabilitado. |
+| [Comparación A/B](screenshots/fase-03/etapas-ocp.txt) | Mismas huellas del núcleo y una línea nueva en el registro de estrategias. |
+| [Resultados de ejecución](screenshots/fase-03/pruebas.txt) | Resumen de la regresión, caracterización, persistencia y salud. |
+| [Actualización de la pila habitual](screenshots/fase-03/despliegue.txt) | Evidencia de compilación desplegada y conservación de contenedores y datos. |
+
+Las cinco capturas se obtuvieron durante las pruebas en Chromium. Las máscaras ocultan la cuenta y los UID visibles. Las cifras son las observadas en esa ejecución, con una página de 25 elementos. [Demostración para la defensa](solid.md#demostración-de-un-minuto)
+
 ## Fase 02 · Regresión del módulo de tareas
 
 La validación usó `securetask-p2-fase02-validation`, con web en 18085, Auth en 9299 y consola en 4002. El proyecto temporal tuvo su propia red de aplicación, red de datos y volúmenes de PostgreSQL y Auth Emulator. Se usaron cuentas sintéticas y se retiraron los recursos temporales al finalizar.

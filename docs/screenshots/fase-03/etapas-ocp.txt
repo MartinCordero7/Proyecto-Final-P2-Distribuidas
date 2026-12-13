@@ -1,0 +1,16 @@
+Fase 03 | Comparacion del nucleo de filtros entre etapas A y B
+Base: 4347e3f52c3120ee00a6c2d6fa3ec9a1702e0d69
+Huellas de blob obtenidas con git hash-object.
+
+Archivo | Etapa A | Etapa B | Resultado
+backend/src/task-filters.ts | 4740d66bc8528d32b765c405864b64e6bffd8341 | 4740d66bc8528d32b765c405864b64e6bffd8341 | identico
+backend/src/app.ts | dc5fc2cdbec6a46955462c1285805e916a020618 | dc5fc2cdbec6a46955462c1285805e916a020618 | identico
+backend/src/auth.ts | 2588a7396469dbe028cb9da553cb4ce8a52be007 | 2588a7396469dbe028cb9da553cb4ce8a52be007 | identico
+backend/src/task-input.ts | 14cad93fc951d9f54648aa207af17820b471df82 | 14cad93fc951d9f54648aa207af17820b471df82 | identico
+backend/src/task-repository.ts | 6446eaae615556d75930474bd3489e45c16dbfa0 | 6446eaae615556d75930474bd3489e45c16dbfa0 | identico
+backend/src/task-filter-strategies.ts | 0d39974b1a1e4285a04dfaf0275183af93632814 | 8e55d3c5c4bf4df56df70ab3bc7c6ea703acf10d | registro extendido
+
+Unica linea agregada al registro:
++ { parameter: 'priority', column: 'priority', schema: taskPriority },
+
+En etapa B tambien se agregaron los controles del listado administrativo y las pruebas de prioridad y combinacion.

@@ -1,6 +1,6 @@
 # Principios SOLID en SecureTask 2.0
 
-La [auditoría de la Fase 01](auditoria-tecnica.md) fijó el diagnóstico sobre el commit `2881e14449c9ec12a4782971fe5a33cb46f7747a`. La Fase 02 actualiza la evidencia de responsabilidad única, sobre la base `5540109d4d7713dc3a3a71fe3237f14124f00ef6`. Los estados de OCP, LSP, ISP y DIP conservan su evaluación anterior.
+La [auditoría de la Fase 01](auditoria-tecnica.md) fijó el diagnóstico inicial. La Fase 02 demostró responsabilidad única en tareas. La Fase 03, basada en `4347e3f52c3120ee00a6c2d6fa3ec9a1702e0d69`, comprobó abierto/cerrado en el listado administrativo. LSP, ISP y DIP conservan su evaluación anterior.
 
 ## S · Responsabilidad única — Cumplido en el módulo de tareas
 
@@ -39,21 +39,32 @@ En la defensa, muestra dónde cambia cada parte. Ajustar el recorte o un límite
 
 **Resultado.** Compilación TypeScript aprobada, Vitest 9/9, Playwright 13/13 (12 existentes y un caso adicional), CP15 aprobada y salud HTTP 200 en la pila temporal. Se cierran las condiciones de SOLID-001 para el módulo de tareas. Siguen pendientes la sustitución del repositorio concreto, la segregación de contratos y la separación de responsabilidades administrativas más amplias. [Estructura y pruebas](screenshots/fase-02/estructura-y-pruebas.txt) · [Contrato HTTP observado](screenshots/fase-02/contrato-http.txt)
 
-## O · Abierto/cerrado — No demostrado
+## O · Abierto/cerrado — Cumplido para los filtros administrativos
 
-`authenticate` recibe el verificador y `createApp` permite montar dobles. `authMessage` centraliza traducciones en una tabla que facilita agregar un código, aunque agregar un código sigue siendo una modificación del catálogo. En tareas, incorporar un estado toca esquemas, restricción PostgreSQL, recuento y etiquetas o iconos. Esa lista cerrada es una regla de dominio y su cambio justifica modificar el contrato. Tampoco se ha demostrado una extensión intercambiable de la política de lectura administrativa. [Verificador, líneas 33–46](../backend/src/auth.ts#L33) · [Composición y dependencias](../backend/src/app.ts#L14) · [Mapa de mensajes, líneas 1–24](../frontend/src/messages.ts#L1) · [Estados](../backend/src/task-input.ts#L5) · [Recuento](../backend/src/task-repository.ts#L69) · [Restricciones, líneas 3–9](../backend/migrations/001_tasks.sql#L3) · [Etiquetas, líneas 5–6](../frontend/src/api.ts#L5) · [Iconos, líneas 8–17](../frontend/src/tasks.tsx#L8)
+**Hallazgo SOLID-002.** La auditoría encontró puntos de inyección, pero todavía faltaba una extensión comprobada. El listado administrativo paginaba todas las tareas y obligaba a revisar varias páginas para localizar, por ejemplo, las completadas de prioridad alta. El filtro se aplica en PostgreSQL antes de paginar. [Hallazgo de la auditoría](auditoria-tecnica.md#solid)
 
-- **Mejora.** Evaluar un punto de extensión cuando haya una segunda regla de lectura aprobada. Un caso útil sería agregar un filtro de reporte por estado mediante un selector validado y una regla de lectura registrada que preserve paginación y autorización. Mantener fijas las operaciones CRUD y la composición principal de rutas. Resolver en Fase 03 si el caso aprobado justifica la extensión.
-- **Pruebas.** Ejecutar el listado existente sin filtro y con una regla adicional. Verificar filtros desconocidos, paginación y rechazo USER, y comprobar el diff del módulo que consume la regla.
-- **Defensa.** Incorporar una segunda regla de reporte dentro de la extensión prevista y mostrar las dos variantes en pruebas sin cambiar el flujo base ni sus guards.
+### Implementación de la Fase 03
 
-### Propuesta para la Fase 03
+Cada `TaskFilterStrategy` declara el nombre de su parámetro, un esquema Zod y una columna fija de la aplicación. `taskFilterShape` incorpora al esquema estricto los parámetros registrados como opcionales. `composeTaskFilters` recorre el registro, une las condiciones con `AND` y devuelve el fragmento SQL y los valores en estructuras separadas. El comentario `SOLID - OCP` identifica ese compositor como el componente estable. El router sigue a cargo de HTTP, el esquema valida la consulta y el repositorio ejecuta SQL, de acuerdo con SRP. [Contrato y compositor](../backend/src/task-filters.ts#L3) · [Registro](../backend/src/task-filter-strategies.ts#L5) · [Validación](../backend/src/task-input.ts#L23) · [Handler](../backend/src/app.ts#L84)
 
-El listado administrativo pagina todas las tareas. Cuando se acumulan páginas, identificar pendientes o tareas de alta prioridad requiere revisar resultados que no pertenecen al conjunto buscado. Un filtro del lado del servidor permitiría filtrar antes de la paginación y conservar el orden actual.
+| Etapa | Cambios | Resultado |
+| --- | --- | --- |
+| A · Estado | Se añadieron contrato, compositor y registro. `task-input.ts` deriva la validación, `app.ts` pasa los criterios y `task-repository.ts` integra el filtro, el total y la página. Se registró `status` y se añadieron las primeras pruebas. | TypeScript backend aprobado. Vitest 12/12 y prueba de integración de estado 1/1 con PostgreSQL. Antes de la implementación, esa prueba obtuvo 400 para un filtro de estado válido. |
+| B · Prioridad | Se añadió una entrada `priority` al registro, se incorporaron controles de estado, prioridad y limpieza en `admin.tsx` con un estilo localizado, y se amplió la prueba de integración y UI. | TypeScript y Vite aprobados. Vitest 12/12, Playwright 15/15, CP15 y salud aprobadas. |
 
-- **Componente y extensión.** Extender solo `GET /api/admin/tasks` con un selector opcional de filtro y su valor. Registrar una estrategia por filtro, cada una con validación acotada y una condición SQL fija con valores parametrizados. El flujo común aplica la estrategia antes de `LIMIT/OFFSET`. La variante sin filtro mantiene el comportamiento y la estructura de respuesta actuales.
-- **Archivos previstos.** `task-input.ts` valida la consulta, `task-repository.ts` conserva la consulta base y su paginación, y un módulo específico de filtros concentra el registro. `app.ts` pasa la consulta validada al flujo administrativo en el cambio inicial, manteniendo `requireAdmin`.
-- **Prueba y defensa.** Preparar tareas en distintos estados y prioridades. Probar resultados y `hasNext` sin filtro, `filter=status&value=pending` y `filter=priority&value=high` con estrategias separadas. Probar selector o valor desconocido con 400 y acceso USER con 403. En la defensa, mostrar que incorporar la segunda estrategia cambia el registro y su implementación. El handler, el guard y el flujo de paginación conservan el mismo código. [Ruta administrativa](../backend/src/app.ts#L84) · [Consulta actual](../backend/src/task-repository.ts#L61)
+Entre A y B conservaron la misma huella Git `task-filters.ts`, `task-input.ts`, `app.ts`, `auth.ts` y `task-repository.ts`. El segundo criterio se hizo visible en el esquema y en SQL al registrarlo. Añadir su selector visual requirió integrar el control en la UI. La prueba unitaria registra además un criterio de prueba por título y verifica que el algoritmo compone sus parámetros sin cambios. [Huellas y diff de las etapas](screenshots/fase-03/etapas-ocp.txt) · [Prueba de extensión](../backend/tests/task-filters.test.ts#L11)
+
+`GET /api/admin/tasks` conserva el guard ADMIN y el orden `created_at DESC, id DESC`. Sin filtros mantiene `data.items` y `data.hasNext`. Con filtros añade `data.total`. La consulta filtrada reutiliza la misma selección para el agregado y la página dentro de una sentencia SQL. El total es numérico y permanece disponible aun si el desplazamiento sobrepasa las coincidencias. `hasNext` se calcula con ese total. El cliente vuelve a la primera página al cambiar o limpiar criterios. [Consulta y paginación](../backend/src/task-repository.ts#L63) · [Interfaz](../frontend/src/admin.tsx#L68)
+
+Los valores válidos provienen de los mismos enums de creación y edición. Se admite una ocurrencia por filtro. Un nombre desconocido, valor vacío, repetido o inválido devuelve `400 INVALID_INPUT` al ADMIN. Los valores se enlazan como parámetros, mientras que columnas, operador y conjunción salen del código. Se comprobó el rechazo de una cadena con comilla y que el total siguió intacto. La solicitud anónima recibe 401 y USER recibe 403. El compositor actual cubre comparaciones de igualdad unidas por `AND`. Otro operador o una disyunción podría requerir ampliar el contrato, y un selector nuevo en pantalla requiere trabajo de UI. [Validación de entradas y filtros](../backend/src/task-input.ts#L8) · [Pruebas HTTP y PostgreSQL](../tests/e2e/admin-filters.spec.ts#L25)
+
+### Demostración de un minuto
+
+1. **0–10 s.** Ingresa como ADMIN en el entorno emulado con datos sintéticos y abre **Tareas del sistema**. Señala la primera página sin criterios.
+2. **10–35 s.** Elige **Completada**, muestra el total filtrado y una página posterior. Selecciona **Alta** con estado abierto, y luego combina **Alta** con **Completada**. Usa **Limpiar filtros** para recuperar el listado inicial.
+3. **35–60 s.** Abre `TaskFilterStrategy` y las dos entradas del registro. Muestra la línea agregada para prioridad y las huellas idénticas del handler, el compositor y el repositorio. Explica qué parte cambia para extender el filtro y cómo conserva la autorización y la paginación.
+
+Las [capturas y pruebas](pruebas.md#fase-03--filtros-administrativos-extensibles) muestran el recorrido ejecutado.
 
 ## L · Sustitución de Liskov — No demostrado
 
@@ -62,6 +73,19 @@ El listado administrativo pagina todas las tareas. Cuando se acumulan páginas, 
 - **Mejora.** Especificar el contrato del repositorio de tareas. La identidad y un ID válidos son precondiciones en el límite definido. El contrato preserva propiedad, orden, ausencia como `undefined`, borrado booleano, parche parcial, tipos de fecha y propagación de fallos. En Fase 04, ejecutar la misma suite contra PostgreSQL y un doble en memoria con implementación de ese comportamiento. Evitar un segundo adaptador de producción sin necesidad.
 - **Pruebas.** Crear, listar, leer, actualizar y borrar con el mismo conjunto de aserciones. Incluir orden, ausencia, acceso ajeno, defaults en la capa responsable, errores y paginación si forma parte del contrato.
 - **Defensa.** Cambiar la implementación inyectada en la prueba de contrato y obtener los mismos resultados observables. Mostrar qué fallo señala el contrato si una implementación entrega una tarea ajena.
+
+### Propuesta para la Fase 04
+
+Empezar por las operaciones personales `list`, `create`, `read`, `update` y `remove` del repositorio PostgreSQL. Extraer únicamente el contrato que necesita ese consumidor y construir un doble en memoria para pruebas. La interfaz expresa firmas. Una suite compartida demostrará la equivalencia de comportamiento entre PostgreSQL real y el doble. [Implementación actual](../backend/src/task-repository.ts#L24) · [Router personal](../backend/src/tasks.ts#L8)
+
+| Comportamiento | Prueba común prevista |
+| --- | --- |
+| Crear y listar | Con datos previamente validados, crear un registro con ID y fechas y listar únicamente los del UID autorizado, por orden descendente de fecha e ID para empates. |
+| Consultar y editar | Otra cuenta y un ID inexistente devuelven `undefined`. La edición parcial propia conserva campos omitidos e identidad de la tarea. |
+| Eliminar | El borrado propio exitoso devuelve `true`. El ajeno, inexistente o repetido devuelve `false`. Después de borrar, lectura y listado dejan de devolver la tarea. |
+| Sustituir el componente | Ejecutar la misma suite contra ambos adaptadores con datos aislados. Un caso HTTP comprueba que `undefined` y `false` se traducen al mismo 404 para ambos. |
+
+Mantener validación y defaults en los esquemas externos al repositorio. Si el contrato incorpora después el listado administrativo, verificar además orden, tamaño de página, `hasNext` y la presencia de `total` para filtros. La autorización ADMIN permanece en su guard HTTP.
 
 ## I · Segregación de interfaces — Parcialmente cumplido
 

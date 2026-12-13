@@ -1,0 +1,16 @@
+Fase 03 | Actualizacion de la pila habitual securetask-p2-emulator
+Imagenes reconstruidas y actualizadas: backend y frontend.
+
+backend healthy
+firebase healthy
+frontend healthy
+postgres healthy
+
+Contenedores, hora de inicio y montajes de PostgreSQL y Firebase: identicos.
+Recuento y huella de las tareas antes y despues: identicos.
+Contenedores del proyecto original: mismos identificadores y estados.
+
+Repositorio desplegado: combinacion y total confirmados por lectura SQL.
+18084: GET /api/health -> 200, status=ok.
+18084: frontend publicado incluye los controles de filtros.
+18084: filtro administrativo sin sesion -> 401.

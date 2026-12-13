@@ -181,6 +181,8 @@ Para crear una tarea, envía `title` y, opcionalmente, `description`, `status` y
 
 `GET /api/admin/users` responde con `items` y `nextCursor`. Envía el valor como `?cursor=...` para avanzar. `GET /api/admin/tasks?page=1` devuelve `items` y `hasNext`. Ambos listados usan páginas de 25 registros.
 
+En **Tareas del sistema**, ADMIN puede filtrar por estado, prioridad o ambos y volver al listado completo con **Limpiar filtros**. La API acepta `status` (`pending`, `in_progress`, `completed`) y `priority` (`low`, `medium`, `high`). Por ejemplo, `GET /api/admin/tasks?page=1&status=completed&priority=high` añade `data.total` con el total de coincidencias. Los valores vacíos, repetidos o inválidos y los parámetros desconocidos reciben `400 INVALID_INPUT`. [Demostración y evidencias](docs/pruebas.md#fase-03--filtros-administrativos-extensibles)
+
 ## Pruebas automatizadas
 
 Con Node.js 24 y npm instalados, ejecuta desde la raíz:

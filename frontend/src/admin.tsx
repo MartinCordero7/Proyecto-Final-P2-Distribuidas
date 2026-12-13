@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, ClipboardList, UsersRound } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { formatDate, useApi, type Task } from './api';
+import { formatDate, priorityLabels, statusLabels, useApi, type Task } from './api';
 import { Loading, Notice, PageHeading, RoleTag } from './components';
 import type { Role } from './session';
 import { Priority, Status, SummaryCards } from './tasks';
@@ -67,23 +67,58 @@ export function AdminUsers() {
 
 export function AdminTasks() {
   const [page, setPage] = useState(1);
-  const tasks = useApi<{ items: Task[]; hasNext: boolean }>(`/admin/tasks?page=${page}`);
+  const [status, setStatus] = useState('');
+  const [priority, setPriority] = useState('');
+  const search = new URLSearchParams({ page: String(page) });
+  if (status) search.set('status', status);
+  if (priority) search.set('priority', priority);
+  const tasks = useApi<{ items: Task[]; hasNext: boolean; total?: number }>(`/admin/tasks?${search}`);
+  const total = tasks.state === 'ready' ? tasks.data.total : undefined;
+
   return <><PageHeading title="Tareas del sistema" subtitle="Consulta las tareas de todas las cuentas." />
-    {tasks.state === 'loading' && <Loading />}
-    {tasks.state === 'error' && <Notice>{tasks.message}</Notice>}
-    {tasks.state === 'ready' && <section className="surface" aria-label="Listado general de tareas">
-      {tasks.data.items.length === 0 ? <p className="empty">No hay tareas en esta página.</p> : <div className="table-scroll">
-        <table><thead><tr><th scope="col">Tarea</th><th scope="col">UID del propietario</th><th scope="col">Estado</th>
-          <th scope="col">Prioridad</th><th scope="col">Actualización</th></tr></thead>
-          <tbody>{tasks.data.items.map((task) => <tr key={task.id}>
-            <td className="task-name"><strong>{task.title}</strong>{task.description && <small>{task.description}</small>}</td>
-            <td className="mono owner">{task.ownerUid}</td><td><Status status={task.status} /></td>
-            <td><Priority priority={task.priority} /></td><td>{formatDate(task.updatedAt)}</td>
-          </tr>)}</tbody>
-        </table>
-      </div>}
-      <Pagination page={page} previous={page > 1 ? () => setPage(page - 1) : undefined}
-        next={tasks.data.hasNext ? () => setPage(page + 1) : undefined} />
-    </section>}
+    <section className="surface" aria-label="Listado general de tareas">
+      <div className="list-controls" role="group" aria-label="Filtros de tareas">
+        <label htmlFor="admin-status-filter">Estado</label>
+        <select id="admin-status-filter" value={status} onChange={(event) => {
+          setStatus(event.target.value);
+          setPage(1);
+        }}>
+          <option value="">Todos los estados</option>
+          {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <label htmlFor="admin-priority-filter">Prioridad</label>
+        <select id="admin-priority-filter" value={priority} onChange={(event) => {
+          setPriority(event.target.value);
+          setPage(1);
+        }}>
+          <option value="">Todas las prioridades</option>
+          {Object.entries(priorityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <button type="button" className="button secondary" disabled={!status && !priority} onClick={() => {
+          setStatus('');
+          setPriority('');
+          setPage(1);
+        }}>Limpiar filtros</button>
+        <output className="admin-filter-total">{total === undefined ? '' : `Total filtrado: ${total}`}</output>
+      </div>
+      {tasks.state === 'loading' && <Loading />}
+      {tasks.state === 'error' && <Notice>{tasks.message}</Notice>}
+      {tasks.state === 'ready' && <>
+        {tasks.data.items.length === 0 ? <p className="empty">
+          {total === 0 ? 'No hay tareas que coincidan con los filtros.' : 'No hay tareas en esta página.'}
+        </p> : <div className="table-scroll">
+          <table><thead><tr><th scope="col">Tarea</th><th scope="col">UID del propietario</th><th scope="col">Estado</th>
+            <th scope="col">Prioridad</th><th scope="col">Actualización</th></tr></thead>
+            <tbody>{tasks.data.items.map((task) => <tr key={task.id}>
+              <td className="task-name"><strong>{task.title}</strong>{task.description && <small>{task.description}</small>}</td>
+              <td className="mono owner">{task.ownerUid}</td><td><Status status={task.status} /></td>
+              <td><Priority priority={task.priority} /></td><td>{formatDate(task.updatedAt)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+        <Pagination page={page} previous={page > 1 ? () => setPage(page - 1) : undefined}
+          next={tasks.data.hasNext ? () => setPage(page + 1) : undefined} />
+      </>}
+    </section>
   </>;
 }

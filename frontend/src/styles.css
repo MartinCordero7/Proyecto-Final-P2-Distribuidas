@@ -161,6 +161,7 @@ textarea { resize: vertical; }
 .empty h3 { color: var(--ink); }
 .list-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding: 15px 18px; }
 .list-controls select { width: fit-content; }
+.admin-filter-total { margin-inline-start: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 .table-scroll { width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; min-width: 570px; font-size: .88rem; }
 th, td { text-align: left; padding: 13px 15px; border-bottom: 1px solid #ecedf4; }

@@ -1,11 +1,11 @@
 # Matriz de cumplimiento de SecureTask 2.0
 
-Estado tras la Fase 02. La [auditoría técnica de la Fase 01](auditoria-tecnica.md) conserva el diagnóstico de referencia y la [hoja de ruta](plan-implementacion.md) fija los criterios de cierre.
+Estado tras la Fase 03. La [auditoría técnica de la Fase 01](auditoria-tecnica.md) conserva el diagnóstico de referencia y la [hoja de ruta](plan-implementacion.md) fija los criterios de cierre.
 
 | Requisito académico | Fase | Estado y evidencia |
 | --- | --- | --- |
 | SOLID · Responsabilidad única identificada con comentarios en el código | 01 y 02 | Cumplido en el módulo de tareas. SOLID-001 resuelto mediante separación de HTTP, esquemas y PostgreSQL, con tres comentarios SRP y regresión aprobada. [Implementación y defensa](solid.md#implementación-de-la-fase-02) |
-| SOLID · Abierto/cerrado identificado con comentarios en el código | 01 y 03 | No demostrado. Inyección presente y extensión funcional pendiente. SOLID-002. [Diagnóstico](solid.md) |
+| SOLID · Abierto/cerrado identificado con comentarios en el código | 01 y 03 | Cumplido en el filtrado administrativo. SOLID-002 cerrado. La estrategia de prioridad se registró con el mismo compositor, handler y repositorio. [Comparación](screenshots/fase-03/etapas-ocp.txt) |
 | SOLID · Sustitución de Liskov identificada con comentarios en el código | 01 y 04 | No demostrado. Falta una prueba de equivalencia entre implementaciones. SOLID-003. [Diagnóstico](solid.md) |
 | SOLID · Segregación de interfaces identificada con comentarios en el código | 01 y 05 | Parcialmente cumplido. Guards específicos y contratos amplios en otros consumidores. SOLID-004. [Diagnóstico](solid.md) |
 | SOLID · Inversión de dependencias identificada con comentarios en el código | 01 y 06 | Parcialmente cumplido. Inyección de SDK y pool con dependencia del repositorio concreto. SOLID-005. [Diagnóstico](solid.md) |
@@ -21,7 +21,7 @@ Estado tras la Fase 02. La [auditoría técnica de la Fase 01](auditoria-tecnica
 | Autenticación y sesiones | 00, 01 y 16 | Registro, inicio, cierre y recuperación comprobados en Auth Emulator. Modo real de SecureTask 2.0 pendiente de verificación. AUTH-001. [Auditoría](auditoria-tecnica.md#autenticación-y-autorización) |
 | Protección de recursos y roles USER y ADMIN | 00, 01 y 16 | CP11–CP14 aprobadas en emulador. Casos de fallo parcial de revocación pendientes. AUTH-002. [Auditoría](auditoria-tecnica.md#autenticación-y-autorización) |
 | Docker | 00, 01 y 17 | Arranque, salud y aislamiento emulados verificados. Ajustes de disponibilidad y mínimo privilegio pendientes. DOCKER-001 y DOCKER-003. [Auditoría](auditoria-tecnica.md#docker-e-infraestructura) |
-| Pruebas integrales | 01 y 18 | Vitest 9/9, Playwright 12/12 y CP15 aprobada. Contratos, escenarios transversales y aislamiento de la ruta automática de CP15 pendientes. TEST-001 y TEST-002. [Pruebas](auditoria-tecnica.md#pruebas-y-ejecución) |
+| Pruebas integrales | 01, 03 y 18 | Última regresión local con Vitest 12/12, Playwright 15/15 y CP15 aprobada. Contratos, escenarios transversales y aislamiento de la ruta automática de CP15 pendientes. TEST-001 y TEST-002. [Pruebas](pruebas.md#fase-03--filtros-administrativos-extensibles) |
 | Documentación reproducible | 00, 01 y 19 | Guía emulada comprobada y auditoría trazable disponible. Reproducción de la entrega final pendiente. |
 | Demostración funcional | 00, 01, 18 y 20 | Flujo base verificado dos veces en emulador. Demostración de requisitos nuevos pendiente. [Pruebas](auditoria-tecnica.md#pruebas-y-ejecución) |
 | Defensa de máximo 15 minutos | 20 | Pendiente de verificación. |
