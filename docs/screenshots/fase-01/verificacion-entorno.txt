@@ -1,0 +1,40 @@
+Fase 01 | Lecturas de infraestructura y PostgreSQL
+2026-12-12 23:11:34 -05:00
+Git HEAD
+2881e14449c9ec12a4782971fe5a33cb46f7747a
+
+Servicios verificados en securetask-p2-fase01-audit
+backend healthy
+firebase healthy 127.0.0.1:9299->9299/tcp, 127.0.0.1:4002->4000/tcp
+frontend healthy 127.0.0.1:18085->8080/tcp
+postgres healthy 5432/tcp
+
+SELECT name, setting FROM pg_settings | ajustes de transacción y WAL
+default_transaction_isolation=read committed
+fsync=on
+full_page_writes=on
+server_version=17.12 (Debian 17.12-1.pgdg12+1)
+synchronous_commit=on
+transaction_isolation=read committed
+
+SELECT rolsuper FROM pg_roles WHERE rolname = current_user
+t
+
+Nginx | directivas de logs de la imagen en ejecución
+error_log  /var/log/nginx/error.log notice;
+log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
+'$status $body_bytes_sent "$http_referer" '
+'"$http_user_agent" "$http_x_forwarded_for"';
+access_log  /var/log/nginx/access.log  main;
+
+Docker | controlador de logs del frontend de la pila temporal
+local
+
+docker stats --no-stream | muestra de memoria del entorno habitual
+securetask-p2-emulator-frontend-1 13.68MiB / 15.46GiB
+securetask-p2-emulator-backend-1 35.34MiB / 15.46GiB
+securetask-p2-emulator-postgres-1 23.34MiB / 15.46GiB
+securetask-p2-emulator-firebase-1 132.1MiB / 15.46GiB
+
+GET /api/health | entorno habitual
+200 {"data":{"status":"ok"}}

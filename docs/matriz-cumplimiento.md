@@ -1,28 +1,29 @@
 # Matriz de cumplimiento de SecureTask 2.0
 
-Estado inicial de los requisitos académicos. Las comprobaciones de la aplicación heredada corresponden al entorno emulado de la Fase 00. La [hoja de ruta](plan-implementacion.md) indica cuándo se realizará la verificación de cada requisito.
+Estado tras la Fase 01, sobre el commit de referencia `2881e14449c9ec12a4782971fe5a33cb46f7747a`. La [auditoría técnica](auditoria-tecnica.md) registra la evidencia y la [hoja de ruta](plan-implementacion.md) fija los criterios de cierre.
 
-| Requisito académico | Fase | Estado inicial y evidencia |
+| Requisito académico | Fase | Estado y evidencia |
 | --- | --- | --- |
-| SOLID · Responsabilidad única identificada con comentarios en el código | 02 | Pendiente de verificación. |
-| SOLID · Abierto/cerrado identificado con comentarios en el código | 03 | Pendiente de verificación. |
-| SOLID · Sustitución de Liskov identificada con comentarios en el código | 04 | Pendiente de verificación. |
-| SOLID · Segregación de interfaces identificada con comentarios en el código | 05 | Pendiente de verificación. |
-| SOLID · Inversión de dependencias identificada con comentarios en el código | 06 | Pendiente de verificación. |
-| ACID · Atomicidad mediante un escenario práctico | 07 | Pendiente de verificación. |
-| ACID · Consistencia mediante un escenario práctico | 08 | Pendiente de verificación. |
-| ACID · Aislamiento mediante un escenario práctico | 09 | Pendiente de verificación. |
-| ACID · Durabilidad mediante un escenario práctico | 10 | Pendiente de verificación. |
-| Manejo adecuado de excepciones | 11 | Pendiente de verificación. |
-| Observabilidad · Logs | 12 | Pendiente de verificación. |
-| Observabilidad · Métricas | 13 | Pendiente de verificación. |
-| Observabilidad · Trazas | 14 | Pendiente de verificación. |
-| Observabilidad · Integración de las tres señales | 15 | Pendiente de verificación. |
-| Autenticación y sesiones | 00 y 16 | Comportamiento heredado comprobado con el emulador. Auditoría académica pendiente. |
-| Protección de recursos y roles USER y ADMIN | 00 y 16 | Comportamiento heredado comprobado con el emulador. Auditoría académica pendiente. |
-| Docker | 00 y 17 | Arranque y salud del entorno Docker emulado comprobados. Auditoría de infraestructura pendiente. |
-| Documentación reproducible | 00 y 19 | Guía inicial y hoja de ruta disponibles. Verificación de entrega pendiente. |
-| Demostración funcional | 00, 18 y 20 | Funcionalidades heredadas verificadas en la Fase 00. Demostración de entrega pendiente. |
+| SOLID · Responsabilidad única identificada con comentarios en el código | 01 y 02 | Parcialmente cumplido. `tasks.ts` une validación, transporte y PostgreSQL. SOLID-001. [Diagnóstico y propuesta de Fase 02](solid.md) |
+| SOLID · Abierto/cerrado identificado con comentarios en el código | 01 y 03 | No demostrado. Inyección presente y extensión funcional pendiente. SOLID-002. [Diagnóstico](solid.md) |
+| SOLID · Sustitución de Liskov identificada con comentarios en el código | 01 y 04 | No demostrado. Falta una prueba de equivalencia entre implementaciones. SOLID-003. [Diagnóstico](solid.md) |
+| SOLID · Segregación de interfaces identificada con comentarios en el código | 01 y 05 | Parcialmente cumplido. Guards específicos y contratos amplios en otros consumidores. SOLID-004. [Diagnóstico](solid.md) |
+| SOLID · Inversión de dependencias identificada con comentarios en el código | 01 y 06 | Parcialmente cumplido. Inyección de SDK y pool con dependencia del repositorio concreto. SOLID-005. [Diagnóstico](solid.md) |
+| ACID · Atomicidad mediante un escenario práctico | 01 y 07 | Transacción del migrador identificada. Rollback de negocio no demostrado. ACID-001. [Diagnóstico](acid.md) |
+| ACID · Consistencia mediante un escenario práctico | 01 y 08 | Parcialmente demostrada. Restricciones SQL revisadas y propiedad comprobada por API. Invariantes del historial pendientes. ACID-002. [Diagnóstico](acid.md) |
+| ACID · Aislamiento mediante un escenario práctico | 01 y 09 | No demostrado para concurrencia de negocio. `read committed` confirmado. ACID-003. [Diagnóstico](acid.md) |
+| ACID · Durabilidad mediante un escenario práctico | 01 y 10 | CP15 aprobada ante parada y arranque ordenados. Verificación del historial y recreación de PostgreSQL pendientes. ACID-004. [Diagnóstico](acid.md) |
+| Manejo adecuado de excepciones | 01 y 11 | Parcial. Hay respuestas de validación, acceso y fallback. Falta clasificar dependencias y probar fallos inyectados. EXC-001 a EXC-003. [Diagnóstico HTTP](excepciones.md) |
+| Observabilidad · Logs | 01 y 12 | Parcial. Consola y proxy con registros. Estructura segura y correlación pendientes. OBS-001. [Diagnóstico](observabilidad.md) |
+| Observabilidad · Métricas | 01 y 13 | No demostradas. Las estadísticas administrativas son datos de negocio. OBS-002. [Diagnóstico](observabilidad.md) |
+| Observabilidad · Trazas | 01 y 14 | No demostradas. Instrumentación y propagación pendientes. OBS-003. [Diagnóstico](observabilidad.md) |
+| Observabilidad · Integración de las tres señales | 01 y 15 | No demostrada. Propuesta de perfil opcional con una ruta por señal. OBS-003 y DOCKER-002. [Diseño](observabilidad.md) |
+| Autenticación y sesiones | 00, 01 y 16 | Registro, inicio, cierre y recuperación comprobados en Auth Emulator. Modo real de SecureTask 2.0 pendiente de verificación. AUTH-001. [Auditoría](auditoria-tecnica.md#autenticación-y-autorización) |
+| Protección de recursos y roles USER y ADMIN | 00, 01 y 16 | CP11–CP14 aprobadas en emulador. Casos de fallo parcial de revocación pendientes. AUTH-002. [Auditoría](auditoria-tecnica.md#autenticación-y-autorización) |
+| Docker | 00, 01 y 17 | Arranque, salud y aislamiento emulados verificados. Ajustes de disponibilidad y mínimo privilegio pendientes. DOCKER-001 y DOCKER-003. [Auditoría](auditoria-tecnica.md#docker-e-infraestructura) |
+| Pruebas integrales | 01 y 18 | Vitest 9/9, Playwright 12/12 y CP15 aprobada. Contratos, escenarios transversales y aislamiento de la ruta automática de CP15 pendientes. TEST-001 y TEST-002. [Pruebas](auditoria-tecnica.md#pruebas-y-ejecución) |
+| Documentación reproducible | 00, 01 y 19 | Guía emulada comprobada y auditoría trazable disponible. Reproducción de la entrega final pendiente. |
+| Demostración funcional | 00, 01, 18 y 20 | Flujo base verificado dos veces en emulador. Demostración de requisitos nuevos pendiente. [Pruebas](auditoria-tecnica.md#pruebas-y-ejecución) |
 | Defensa de máximo 15 minutos | 20 | Pendiente de verificación. |
 
-Consulta las [comprobaciones concretas de la Fase 00](screenshots/fase-00/README.md).
+Consulta el [registro de la Fase 00](screenshots/fase-00/README.md) y la [evidencia de infraestructura de la Fase 01](screenshots/fase-01/verificacion-entorno.txt).
