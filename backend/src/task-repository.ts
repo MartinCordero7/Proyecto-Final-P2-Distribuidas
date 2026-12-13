@@ -1,17 +1,20 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
+import { changedTaskFields } from './task-changes.js';
 import { taskFilterStrategies } from './task-filter-strategies.js';
 import { composeTaskFilters, type TaskFilterValues } from './task-filters.js';
 import type { CreateTaskInput, UpdateTaskInput } from './task-input.js';
-import type { AdminTaskReader, PersonalTaskRepository, Task, TaskStatusReader } from './task-repository-contract.js';
+import type {
+  AdminTaskReader, PersonalTaskRepository, Task, TaskHistoryEvent, TaskHistoryReader, TaskStatusReader, TaskUpdateResult,
+} from './task-repository-contract.js';
 
-const taskColumns = 'id, owner_uid AS "ownerUid", title, description, status, priority, created_at AS "createdAt", updated_at AS "updatedAt"';
+const taskColumns = 'id, owner_uid AS "ownerUid", title, description, status, priority, created_at AS "createdAt", updated_at AS "updatedAt", version';
 
 // SOLID - SRP: Concentra las consultas y el mapeo de filas. Los cambios
 // de persistencia se resuelven fuera de las rutas y respuestas HTTP.
 // SOLID - LSP: El CRUD personal conserva los resultados del contrato que usa
 // tasksRouter. La misma suite comprueba este adaptador y el de memoria.
-export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, TaskStatusReader {
-  constructor(private readonly db: Pick<Pool, 'query'>) {}
+export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, TaskStatusReader, TaskHistoryReader {
+  constructor(private readonly db: Pick<Pool, 'query' | 'connect'>) {}
 
   async list(ownerUid: string) {
     const result = await this.db.query<Task>(
@@ -36,15 +39,40 @@ export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, 
     return result.rows[0];
   }
 
-  async update(ownerUid: string, id: string, task: UpdateTaskInput): Promise<Task | undefined> {
-    const result = await this.db.query<Task>(
-      `UPDATE tasks
-       SET title = COALESCE($3, title), description = COALESCE($4, description),
-           status = COALESCE($5, status), priority = COALESCE($6, priority), updated_at = statement_timestamp()
-       WHERE owner_uid = $1 AND id = $2 RETURNING ${taskColumns}`,
-      [ownerUid, id, task.title ?? null, task.description ?? null, task.status ?? null, task.priority ?? null],
+  async update(ownerUid: string, id: string, patch: UpdateTaskInput): Promise<TaskUpdateResult> {
+    const client = await this.db.connect();
+    let discard = false;
+    try {
+      // ACID - ATOMICIDAD: BEGIN, actualización, historial y COMMIT usan el mismo cliente.
+      await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+      const result = await updateOwnedTask(client, ownerUid, id, patch);
+      // ACID - DURABILIDAD: se responde después de COMMIT. PostgreSQL conserva los cambios con su WAL y volumen.
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      // ACID - ATOMICIDAD: ROLLBACK revierte ambas escrituras. Si falla, descarta el cliente.
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        discard = true;
+      }
+      throw error;
+    } finally {
+      client.release(discard);
+    }
+  }
+
+  async listHistory(ownerUid: string, id: string): Promise<TaskHistoryEvent[] | undefined> {
+    const { rows } = await this.db.query<TaskHistoryEvent | { id: null }>(
+      `SELECT h.id, h.previous_status AS "previousStatus", h.new_status AS "newStatus",
+              h.changed_at AS "changedAt", h.task_version AS "taskVersion"
+       FROM tasks t LEFT JOIN task_history h ON h.task_id = t.id
+       WHERE t.owner_uid = $1 AND t.id = $2
+       ORDER BY h.task_version DESC`,
+      [ownerUid, id],
     );
-    return result.rows[0];
+    if (!rows.length) return undefined;
+    return rows.filter(row => row.id !== null);
   }
 
   async remove(ownerUid: string, id: string) {
@@ -94,4 +122,36 @@ export class TaskRepository implements PersonalTaskRepository, AdminTaskReader, 
     for (const row of result.rows) counts[row.status] = row.count;
     return { ...counts, total: counts.pending + counts.in_progress + counts.completed };
   }
+}
+
+async function updateOwnedTask(
+  client: PoolClient, ownerUid: string, id: string, patch: UpdateTaskInput,
+): Promise<TaskUpdateResult> {
+  // ACID - AISLAMIENTO: bloquea la fila propia antes de leer estado y versión.
+  // En READ COMMITTED, quien esperaba el bloqueo compara la última versión confirmada.
+  const { rows: [current] } = await client.query<Task>(
+    `SELECT ${taskColumns} FROM tasks WHERE owner_uid = $1 AND id = $2 FOR UPDATE`, [ownerUid, id],
+  );
+  if (!current) return { kind: 'missing' };
+  if (current.version !== patch.version) return { kind: 'conflict' };
+  const changes = changedTaskFields(current, patch);
+  if (!changes) return { kind: 'ok', task: current };
+
+  const { rows: [task] } = await client.query<Task>(
+    `UPDATE tasks
+     SET title = $4, description = $5, status = $6, priority = $7,
+         version = version + 1, updated_at = clock_timestamp()
+     WHERE owner_uid = $1 AND id = $2 AND version = $3 RETURNING ${taskColumns}`,
+    [ownerUid, id, patch.version, changes.title, changes.description, changes.status, changes.priority],
+  );
+  if (!task) throw new Error('La tarea bloqueada no se pudo actualizar.');
+
+  // ACID - CONSISTENCIA: el actor es el propietario autenticado y el evento usa la versión devuelta por UPDATE.
+  if (current.status !== task.status) {
+    await client.query(
+      'INSERT INTO task_history (task_id, previous_status, new_status, changed_by, task_version) VALUES ($1,$2,$3,$4,$5)',
+      [task.id, current.status, task.status, ownerUid, task.version],
+    );
+  }
+  return { kind: 'ok', task };
 }

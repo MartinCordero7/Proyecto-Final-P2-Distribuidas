@@ -1,9 +1,10 @@
 import { ArrowLeft, Check, CircleCheck, CircleDashed, ClipboardList, Clock3, ListTodo, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { errorMessage, formatDate, priorityLabels, request, statusLabels, useApi, type Profile, type Task, type TaskInput } from './api';
+import { errorMessage, formatDate, isTaskVersionConflict, priorityLabels, request, statusLabels, useApi, type Profile, type Task, type TaskInput } from './api';
 import { Loading, Notice, PageHeading, RoleTag } from './components';
 import { useAccount } from './session';
+import { TaskHistory } from './task-history';
 
 const initialTask: TaskInput = { title: '', description: '', status: 'pending', priority: 'medium' };
 const statusIcons = { pending: CircleDashed, in_progress: Clock3, completed: CircleCheck };
@@ -87,6 +88,7 @@ export function TaskList() {
   const [selected, setSelected] = useState<Task>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [conflict, setConflict] = useState(false);
   const [message, setMessage] = useState<string>(location.state?.message ?? '');
   const tasks = useApi<Task[]>('/tasks', revision);
   const visible = tasks.state === 'ready' ? tasks.data.filter((task) => filter === 'all' || task.status === filter) : [];
@@ -98,11 +100,12 @@ export function TaskList() {
     try {
       await request(user, `/tasks/${task.id}`, remove
         ? { method: 'DELETE' }
-        : { method: 'PATCH', body: { status: 'completed' } });
+        : { method: 'PATCH', body: { status: 'completed', version: task.version } });
       setMessage(remove ? 'Tarea eliminada.' : 'Tarea marcada como completada.');
       refresh((value) => value + 1);
     } catch (failure) {
       setError(errorMessage(failure));
+      if (isTaskVersionConflict(failure)) setConflict(true);
     } finally {
       setSelected(undefined);
       setPending(false);
@@ -111,6 +114,11 @@ export function TaskList() {
 
   return <><PageHeading title="Mis tareas" subtitle="Organiza y actualiza tus pendientes."><NewTaskLink /></PageHeading>
     {message && <Notice success>{message}</Notice>}{error && <Notice>{error}</Notice>}
+    {conflict && <button type="button" className="button secondary" onClick={() => {
+      setConflict(false);
+      setError('');
+      refresh(value => value + 1);
+    }}>Actualizar lista</button>}
     <section className="surface task-surface" aria-label="Listado de tareas">
       <div className="list-controls">
         <label htmlFor="status-filter">Filtrar por estado</label>
@@ -129,7 +137,7 @@ export function TaskList() {
             <td><Status status={task.status} /></td><td><Priority priority={task.priority} /></td><td>{formatDate(task.updatedAt)}</td>
             <td><div className="row-actions">
               {task.status !== 'completed' && <button className="icon-button" type="button" title="Marcar como completada"
-                aria-label={`Marcar como completada: ${task.title}`} disabled={pending} onClick={() => void change(task, false)}><Check size={18} /></button>}
+                aria-label={`Marcar como completada: ${task.title}`} disabled={pending || conflict} onClick={() => void change(task, false)}><Check size={18} /></button>}
               <Link className="icon-button" title="Editar tarea" aria-label={`Editar tarea: ${task.title}`}
                 to={`/panel/tareas/${task.id}/editar`}><Pencil size={17} /></Link>
               <button className="icon-button destructive" type="button" title="Eliminar tarea" aria-label={`Eliminar tarea: ${task.title}`}
@@ -143,15 +151,17 @@ export function TaskList() {
   </>;
 }
 
-function TaskForm({ task }: { task?: Task }) {
+function TaskForm({ task, onReload }: { task?: Task; onReload?: () => void }) {
   const { user } = useAccount();
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [conflict, setConflict] = useState(false);
   const defaults = task ?? initialTask;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (conflict) return;
     const values = new FormData(event.currentTarget);
     const body = {
       title: String(values.get('title')).trim(),
@@ -163,16 +173,22 @@ function TaskForm({ task }: { task?: Task }) {
     setPending(true);
     setError('');
     try {
-      await request<Task>(user, task ? `/tasks/${task.id}` : '/tasks', { method: task ? 'PATCH' : 'POST', body });
+      await request<Task>(user, task ? `/tasks/${task.id}` : '/tasks', {
+        method: task ? 'PATCH' : 'POST', body: task ? { ...body, version: task.version } : body,
+      });
       navigate('/panel/tareas', { state: { message: task ? 'Cambios guardados.' : 'Tarea creada.' } });
     } catch (failure) {
       setError(errorMessage(failure));
+      if (isTaskVersionConflict(failure)) setConflict(true);
       setPending(false);
     }
   }
 
   return <form className="surface task-form" onSubmit={submit}>
     {error && <Notice>{error}</Notice>}
+    {conflict && <button type="button" className="button secondary" onClick={onReload}>
+      Descartar borrador y cargar versión actual
+    </button>}
     <label>Título<input name="title" defaultValue={defaults.title} maxLength={120} placeholder="¿Qué necesitas hacer?" required /></label>
     <label>Descripción <span className="optional">Opcional</span><textarea name="description" rows={5} defaultValue={defaults.description}
       maxLength={2000} placeholder="Añade detalles sobre la tarea" /></label>
@@ -185,7 +201,7 @@ function TaskForm({ task }: { task?: Task }) {
       </select></label>
     </div>
     <div className="form-actions"><Link className="button secondary" to="/panel/tareas">Cancelar</Link>
-      <button className="button primary" disabled={pending}>{pending ? 'Guardando…' : task ? 'Guardar cambios' : 'Crear tarea'}</button>
+      <button className="button primary" disabled={pending || conflict}>{pending ? 'Guardando…' : task ? 'Guardar cambios' : 'Crear tarea'}</button>
     </div>
   </form>;
 }
@@ -197,12 +213,16 @@ export function NewTask() {
 
 export function EditTask() {
   const { id } = useParams();
-  const task = useApi<Task>(`/tasks/${encodeURIComponent(id ?? '')}`);
+  const [revision, refresh] = useState(0);
+  const task = useApi<Task>(`/tasks/${encodeURIComponent(id ?? '')}`, revision);
   return <><Link to="/panel/tareas" className="back-link"><ArrowLeft size={16} /> Mis tareas</Link>
     <PageHeading title="Editar tarea" />
     {task.state === 'loading' && <Loading />}
     {task.state === 'error' && <Notice>{task.message}</Notice>}
-    {task.state === 'ready' && <TaskForm key={task.data.id} task={task.data} />}
+    {task.state === 'ready' && <div className="task-edit">
+      <TaskForm key={`${task.data.id}:${task.data.version}`} task={task.data} onReload={() => refresh(value => value + 1)} />
+      <TaskHistory key={task.data.id} taskId={task.data.id} />
+    </div>}
   </>;
 }
 

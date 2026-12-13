@@ -16,8 +16,14 @@ export const createTask = z.strictObject({
   status: fields.status.default('pending'),
   priority: fields.priority.default('medium'),
 });
-export const updateTask = z.strictObject(fields).partial().refine(
-  (patch) => Object.keys(patch).length > 0, 'Envía al menos un campo.',
+// ACID - CONSISTENCIA: el contrato de versión coincide con el integer positivo de PostgreSQL.
+export const updateTask = z.strictObject({
+  ...z.object(fields).partial().shape,
+  version: z.int().min(1).max(2_147_483_647),
+}).refine(
+  ({ title, description, status, priority }) =>
+    title !== undefined || description !== undefined || status !== undefined || priority !== undefined,
+  'Envía al menos un campo de la tarea.',
 );
 export const taskId = z.uuid({ error: 'El identificador de la tarea es inválido.' });
 export const taskPageQuery = z.strictObject({

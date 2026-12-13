@@ -8,7 +8,7 @@
 | Nginx | Archivos del frontend, rutas de la aplicación React y proxy de `/api` al backend en la red Docker. |
 | Express | Montaje HTTP, middleware, autorización, validación de entradas y API REST. |
 | Adaptadores del backend | Firebase Admin verifica tokens y consulta perfiles y claims. El repositorio PostgreSQL ejecuta consultas de tareas. |
-| PostgreSQL | Tareas y registro de migraciones. Cada tarea conserva el UID del propietario. |
+| PostgreSQL | Tareas versionadas, historial de cambios efectivos de estado y registro de migraciones. Cada tarea conserva el UID del propietario. |
 | Firebase Authentication | Identidades, proveedores de acceso, sesiones y claims administrativos. |
 
 ## Flujo de una solicitud protegida
@@ -19,7 +19,7 @@
 4. Una operación personal consulta PostgreSQL con el UID verificado y el ID de la tarea como parámetros. Si el registro no pertenece al UID, la respuesta es HTTP 404.
 5. Para las rutas de administración también se comprueba el claim vigente en Firebase. El listado global es de solo lectura y la administración de roles ocurre fuera de HTTP.
 
-Las operaciones de escritura sobre una tarea son sentencias SQL individuales. La migración y su registro usan una transacción y un bloqueo consultivo de PostgreSQL para evitar que dos instancias la apliquen simultáneamente.
+Crear y eliminar una tarea son sentencias SQL individuales. Actualizar toma un cliente del pool, bloquea la fila propia y comprueba la versión antes de escribir. La actualización y cualquier cambio de estado en el historial se confirman juntos. La migración y su registro usan una transacción y un bloqueo consultivo de PostgreSQL para coordinar arranques concurrentes. [Flujo transaccional](acid.md#fase-07--atomicidad)
 
 Desde la Fase 02, `tasksRouter` recibe la solicitud y el UID autenticado, `task-input.ts` valida las entradas y `TaskRepository` ejecuta las consultas. [Router](../backend/src/tasks.ts#L8) · [Esquemas](../backend/src/task-input.ts#L13) · [Repositorio](../backend/src/task-repository.ts#L13)
 
@@ -34,6 +34,35 @@ Desde la Fase 05, las rutas personales se registran en el mismo router con capac
 En la Fase 06, `server.ts` crea `pg.Pool`, inicializa Firebase Admin y migra la base antes de escuchar. Luego construye `TaskRepository` y la función SQL de salud con ese pool. El mismo SDK satisface los contratos propios de verificación, consulta y listado. `createApp` recibe las capacidades mediante `AppDependencies` y las distribuye a los routers y guardias. Al terminar, `server.ts` cierra Express y el pool. [Diagrama editable de composición y dependencias](screenshots/fase-06/composicion-backend.drawio) · [Arranque](../backend/src/server.ts) · [Contratos](../backend/src/app.ts#L12)
 
 El chequeo HTTP de Docker sigue alcanzando `/api/health`. El adaptador inyectado ejecuta `SELECT 1` para comprobar PostgreSQL. El emulador de Firebase tiene su propio healthcheck. [Comprobación HTTP](../backend/src/app.ts#L44) · [Compose emulado](../compose.emulator.yaml#L50)
+
+## Modelo de datos de tareas e historial
+
+```mermaid
+erDiagram
+  TASKS ||--o{ TASK_HISTORY : "registra cambios de estado"
+  TASKS {
+    uuid id PK
+    varchar owner_uid
+    varchar title
+    varchar description
+    text status
+    text priority
+    timestamptz created_at
+    timestamptz updated_at
+    int version
+  }
+  TASK_HISTORY {
+    uuid id PK
+    uuid task_id FK
+    text previous_status
+    text new_status
+    varchar changed_by
+    timestamptz changed_at
+    int task_version
+  }
+```
+
+`task_history.task_id` usa `ON DELETE CASCADE`. La clave única `(task_id, task_version)` permite consultar por versión descendente. `createApp` entrega la consulta al router mediante `TaskHistoryReader`. El repositorio PostgreSQL usa la misma base para ambas tablas y el frontend pide el historial al abrirlo. [Modelo editable en draw.io](screenshots/fase-08/modelo-acid.drawio) · [Migración](../backend/migrations/002_task_history.sql) · [Contrato especializado](../backend/src/task-repository-contract.ts) · [Consulta](../backend/src/task-repository.ts) · [Panel React](../frontend/src/task-history.tsx)
 
 ## Redes y modos
 

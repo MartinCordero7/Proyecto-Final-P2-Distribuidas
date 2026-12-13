@@ -1,5 +1,66 @@
 # Pruebas y evidencias de SecureTask 2.0
 
+## Fases 07 a 10 · Regresión ACID y SOLID
+
+| Nivel | Resultado |
+| --- | --- |
+| Referencia `d54ca5e` | Vitest 56/56 con PostgreSQL y Playwright 15/15. |
+| Compilación | TypeScript, Vite y verificación TypeScript estricta de los contratos aprobados. Vite conserva los avisos de directivas de sus dependencias. |
+| Vitest final | 77/77. Incluye siete casos ISP, nueve DIP con dobles, 16 casos LSP y un escenario HTTP por adaptador, más la integración ACID. |
+| Playwright | 17/17 con Auth Emulator y PostgreSQL, con CRUD, historial, propiedad, 409, sesión, roles y filtros ADMIN. El panel de historial se capturó con datos sintéticos. |
+| PostgreSQL desechable | Instalación desde cero, migración con 44 tareas de la regresión previa, restricciones SQL, rollback y tres rondas de concurrencia. |
+| Persistencia | DUR-CP01 a CP05 y CP15. Reinicio, recreación e interrupción de PostgreSQL se probaron con el mismo volumen temporal. CP15 reinició la pila temporal completa. |
+
+[Atomicidad](screenshots/fase-07/atomicidad.txt) · [Consistencia](screenshots/fase-08/consistencia.txt) · [Aislamiento](screenshots/fase-09/aislamiento.txt) · [Durabilidad](screenshots/fase-10/durabilidad.txt) · [Regresión integral](screenshots/fase-10/regresion.txt) · [Despliegue habitual](screenshots/fase-10/despliegue.txt)
+
+### Preparar la pila ACID
+
+Usa una sesión PowerShell nueva desde la raíz. Comprueba libres 18085, 9299, 4002 y 15434, y que el nombre de proyecto `securetask-p2-acid-validation` esté libre. La contraseña aleatoria y los archivos de ejecución quedan bajo `.local`, excluido de Git.
+
+```powershell
+New-Item -ItemType Directory -Force '.local/acid' | Out-Null
+$acidLabPassword = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+if ($LASTEXITCODE -ne 0 -or -not $acidLabPassword) { throw 'Falta la contraseña temporal.' }
+[IO.File]::WriteAllLines((Join-Path $PWD '.local/acid/stack.env'), [string[]]@(
+    'APP_PORT=18085', 'APP_ORIGIN=http://localhost:18085', 'FIREBASE_AUTH_PORT=9299', 'FIREBASE_UI_PORT=4002',
+    "EMULATOR_POSTGRES_PASSWORD=$acidLabPassword"
+))
+[IO.File]::WriteAllText((Join-Path $PWD '.local/acid/stack.yaml'), @'
+services:
+  backend:
+    environment:
+      PGDATABASE: securetask_lsp_test
+  postgres:
+    environment:
+      POSTGRES_DB: securetask_lsp_test
+    ports:
+      - "127.0.0.1:15434:5432"
+    networks: [database, lsp_test]
+networks:
+  lsp_test:
+'@)
+$acidLab = @('compose', '--env-file', '.local/acid/stack.env', '-p', 'securetask-p2-acid-validation',
+    '-f', 'compose.yaml', '-f', 'compose.emulator.yaml', '-f', '.local/acid/stack.yaml')
+docker @acidLab up --build -d --wait --wait-timeout 150
+if ($LASTEXITCODE -ne 0) { throw 'No arrancó la pila desechable.' }
+$env:PGHOST = '127.0.0.1'
+$env:PGPORT = '15434'
+$env:PGDATABASE = 'securetask_lsp_test'
+$env:PGUSER = 'securetask_demo'
+$env:PGPASSWORD = $acidLabPassword
+$env:SECURETASK_LSP_POSTGRES = '1'
+$env:SECURETASK_ACID_POSTGRES = '1'
+$env:APP_ORIGIN = 'http://localhost:18085'
+$env:SECURETASK_TEST_AUTH_URL = 'http://localhost:9299'
+npm.cmd test
+npm.cmd run test:e2e
+node scripts/test-durability.mjs --crash
+```
+
+Para contar también la prueba heredada de capturas, establece `SECURETASK_CAPTURE=1` y un `SECURETASK_CAPTURE_DIR` dentro de `.local` antes de Playwright. Si Chromium está en la caché local del proyecto, usa `$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $PWD '.local/playwright'`. Los comandos por escenario están en el [recorrido de defensa](acid.md#defensa-de-cuatro-minutos).
+
+Para CP15 ejecuta `npm.cmd run test:persistence -- --external-restart`. En otra terminal con las mismas opciones de Compose, al recibir el aviso de la tarea guardada ejecuta `docker @acidLab stop` y `docker @acidLab up -d --wait`, y reanuda la prueba. Al terminar, retira solo los recursos de esa pila desechable con `docker @acidLab down --volumes --rmi local`. Elimina sus dos archivos locales y cierra la sesión PowerShell para descartar variables de prueba.
+
 ## Fase 06 · Inversión de dependencias
 
 | Comprobación | Resultado |
@@ -86,9 +147,11 @@ try {
         Start-Sleep -Seconds 1
     }
     if (-not $ready) { throw 'PostgreSQL no está disponible' }
-    Get-Content -Raw -Encoding utf8 backend/migrations/001_tasks.sql |
-        docker exec -i $name psql -v ON_ERROR_STOP=1 -U postgres -d securetask_lsp_test
-    if ($LASTEXITCODE -ne 0) { throw 'No se pudo aplicar el esquema' }
+    foreach ($migration in @('001_tasks.sql', '002_task_history.sql')) {
+        Get-Content -Raw -Encoding utf8 (Join-Path 'backend/migrations' $migration) |
+            docker exec -i $name psql -v ON_ERROR_STOP=1 -U postgres -d securetask_lsp_test
+        if ($LASTEXITCODE -ne 0) { throw 'No se pudo aplicar el esquema' }
+    }
 
     $env:SECURETASK_LSP_POSTGRES = '1'
     $env:PGHOST = '127.0.0.1'
@@ -104,7 +167,7 @@ try {
 }
 ```
 
-El resultado esperado es **30/30**. Los casos LSP-CP04, CP05 y CP06 verifican ausencia o rechazo frente a otro propietario y conservación de los datos. LSP-HTTP01 verifica la traducción a 404 con ambos adaptadores. [Demostración de un minuto](solid.md#demostración-lsp-de-un-minuto)
+El resultado esperado tras el bloque ACID es **34/34**. Los casos LSP-CP04, CP05 y CP06 verifican ausencia o rechazo frente a otro propietario y conservación de los datos. LSP-CP15 y CP16 amplían el contrato a versiones e historial. LSP-HTTP01 verifica la traducción a 404 con ambos adaptadores. [Demostración de un minuto](solid.md#demostración-lsp-de-un-minuto)
 
 ## Fase 03 · Filtros administrativos extensibles
 

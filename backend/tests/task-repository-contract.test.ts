@@ -6,19 +6,20 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { handleError } from '../src/errors.js';
 import { createTask } from '../src/task-input.js';
-import type { PersonalTaskRepository, Task } from '../src/task-repository-contract.js';
+import type { PersonalTaskRepository, Task, TaskHistoryReader } from '../src/task-repository-contract.js';
 import { TaskRepository } from '../src/task-repository.js';
 import { tasksRouter } from '../src/tasks.js';
 import { InMemoryTaskRepository } from './support/in-memory-task-repository.js';
 
-type RepositoryFactory = (seed?: readonly Task[]) => Promise<PersonalTaskRepository>;
+type Repository = PersonalTaskRepository & TaskHistoryReader;
+type RepositoryFactory = (seed?: readonly Task[]) => Promise<Repository>;
 
 const newOwner = () => `lsp-${randomUUID()}`;
 const input = () => createTask.parse({ title: 'Preparar demostración', priority: 'high' });
 
 function testRepositoryContract(makeRepository: RepositoryFactory) {
   describe('contrato de persistencia', () => {
-    let repository: PersonalTaskRepository;
+    let repository: Repository;
     let owner: string;
     let other: string;
 
@@ -30,7 +31,7 @@ function testRepositoryContract(makeRepository: RepositoryFactory) {
 
     it('LSP-CP01 crea una tarea con los datos validados y el propietario', async () => {
       const task = await repository.create(owner, input());
-      expect(task).toMatchObject({ ...input(), ownerUid: owner });
+      expect(task).toMatchObject({ ...input(), ownerUid: owner, version: 1 });
       expect(task.id).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
       expect(Number.isFinite(task.createdAt.getTime())).toBe(true);
       expect(task.updatedAt).toEqual(task.createdAt);
@@ -56,7 +57,7 @@ function testRepositoryContract(makeRepository: RepositoryFactory) {
 
     it('LSP-CP05 rechaza una edición ajena y conserva la tarea', async () => {
       const task = await repository.create(owner, input());
-      expect(await repository.update(other, task.id, { status: 'completed' })).toBeUndefined();
+      expect(await repository.update(other, task.id, { status: 'completed', version: 1 })).toEqual({ kind: 'missing' });
       expect(await repository.read(owner, task.id)).toEqual(task);
     });
 
@@ -68,9 +69,11 @@ function testRepositoryContract(makeRepository: RepositoryFactory) {
 
     it('LSP-CP07 aplica el parche propio y conserva los campos omitidos', async () => {
       const task = await repository.create(owner, { ...input(), description: 'Borrador' });
-      const updated = await repository.update(owner, task.id, { description: '', status: 'completed' });
-      expect(updated).toEqual({ ...task, description: '', status: 'completed', updatedAt: expect.any(Date) });
-      expect(await repository.read(owner, task.id)).toEqual(updated);
+      const updated = await repository.update(owner, task.id, { description: '', status: 'completed', version: 1 });
+      expect(updated).toEqual({
+        kind: 'ok', task: { ...task, description: '', status: 'completed', version: 2, updatedAt: expect.any(Date) },
+      });
+      expect(await repository.read(owner, task.id)).toEqual(updated.kind === 'ok' ? updated.task : undefined);
     });
 
     it('LSP-CP08 devuelve ausencia para un UUID inexistente', async () => {
@@ -78,7 +81,7 @@ function testRepositoryContract(makeRepository: RepositoryFactory) {
     });
 
     it('LSP-CP09 devuelve ausencia al editar un UUID inexistente', async () => {
-      expect(await repository.update(owner, randomUUID(), { status: 'completed' })).toBeUndefined();
+      expect(await repository.update(owner, randomUUID(), { status: 'completed', version: 1 })).toEqual({ kind: 'missing' });
       expect(await repository.list(owner)).toEqual([]);
     });
 
@@ -104,7 +107,7 @@ function testRepositoryContract(makeRepository: RepositoryFactory) {
     it('LSP-CP13 ordena por fecha descendente y desempata por UUID descendente', async () => {
       const [smaller, larger] = [randomUUID(), randomUUID()].sort();
       const seed = (id: string, time: string): Task => ({
-        ...input(), id, ownerUid: owner, createdAt: new Date(time), updatedAt: new Date(time),
+        ...input(), id, ownerUid: owner, createdAt: new Date(time), updatedAt: new Date(time), version: 1,
       });
       const low = seed(smaller, '2026-01-01T00:00:01.000Z');
       const high = seed(larger, '2026-01-01T00:00:01.000Z');
@@ -125,6 +128,27 @@ function testRepositoryContract(makeRepository: RepositoryFactory) {
       read.updatedAt.setTime(0);
       expect(await repository.read(owner, task.id)).toEqual(original);
     });
+
+    it('LSP-CP15 conserva fecha y versión para un parche idéntico', async () => {
+      const task = await repository.create(owner, input());
+      expect(await repository.update(owner, task.id, { version: 1, title: task.title })).toEqual({ kind: 'ok', task });
+      expect(await repository.listHistory(owner, task.id)).toEqual([]);
+    });
+
+    it('LSP-CP16 rechaza la versión obsoleta y ordena solo cambios efectivos de estado', async () => {
+      const task = await repository.create(owner, input());
+      await repository.update(owner, task.id, { version: 1, status: 'in_progress' });
+      expect(await repository.update(owner, task.id, { version: 1, status: 'completed' })).toEqual({ kind: 'conflict' });
+      await repository.update(owner, task.id, { version: 2, title: 'Título revisado' });
+      await repository.update(owner, task.id, { version: 3, status: 'completed' });
+      expect(await repository.listHistory(owner, task.id)).toMatchObject([
+        { previousStatus: 'in_progress', newStatus: 'completed', taskVersion: 4 },
+        { previousStatus: 'pending', newStatus: 'in_progress', taskVersion: 2 },
+      ]);
+      expect(await repository.listHistory(other, task.id)).toBeUndefined();
+      await repository.remove(owner, task.id);
+      expect(await repository.listHistory(owner, task.id)).toBeUndefined();
+    });
   });
 
   it('LSP-HTTP01 conserva el CRUD propio y los 404 ajenos o inexistentes en el mismo router', async () => {
@@ -138,7 +162,7 @@ function testRepositoryContract(makeRepository: RepositoryFactory) {
       assert(actor === 'owner' || actor === 'other');
       res.locals.identity = { uid: identities[actor] };
       next();
-    }, tasksRouter(repository));
+    }, tasksRouter(repository, repository));
     app.use(handleError);
     const server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -163,11 +187,11 @@ function testRepositoryContract(makeRepository: RepositoryFactory) {
       expect(own.status).toBe(200);
       expect(await own.json()).toEqual(initial);
 
-      const patch = { status: 'completed' };
+      const patch = { status: 'completed', version: 1 };
       const edited = await send('owner', 'PATCH', location, patch);
       expect(edited.status).toBe(200);
       const updated: unknown = await edited.json();
-      expect(updated).toMatchObject({ data: { ...input(), ...patch, ownerUid: identities.owner } });
+      expect(updated).toMatchObject({ data: { ...input(), status: patch.status, version: 2, ownerUid: identities.owner } });
 
       const absent = `/api/tasks/${randomUUID()}`;
       const scenarios = [
@@ -176,7 +200,7 @@ function testRepositoryContract(makeRepository: RepositoryFactory) {
       ] as const;
       for (const { actor, path } of scenarios) {
         for (const method of ['GET', 'PATCH', 'DELETE']) {
-          const response = await send(actor, method, path, method === 'PATCH' ? { title: 'Edición rechazada' } : undefined);
+          const response = await send(actor, method, path, method === 'PATCH' ? { title: 'Edición rechazada', version: 1 } : undefined);
           expect(response.status).toBe(404);
           expect(await response.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
         }

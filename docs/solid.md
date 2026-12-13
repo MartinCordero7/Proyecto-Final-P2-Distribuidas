@@ -146,11 +146,12 @@ Prepara las pestañas de código y deja completada la suite PostgreSQL de LSP. U
 
 Los comandos que escriben datos usan [una pila temporal](pruebas.md#fase-06--inversión-de-dependencias). La defensa y la evidencia describen los componentes revisados.
 
-## Propuesta para la Fase 07 · Atomicidad
+## Regresión SOLID tras ACID
 
-`tasks` tiene una clave UUID, UID del propietario, estado y fechas. `TaskRepository.update` usa hoy un solo `UPDATE` parametrizado con el UID autenticado y el ID. Para demostrar atomicidad de negocio, registrar una transición de estado y la actualización asociada en la misma transacción. [Esquema](../backend/migrations/001_tasks.sql#L1) · [Actualización actual](../backend/src/task-repository.ts#L39)
+- **SRP.** El router traduce resultados de dominio a HTTP. Zod valida las entradas, una función calcula el cambio efectivo y el repositorio controla las consultas y transacciones. React presenta el historial en un componente separado.
+- **OCP.** Las estrategias de estado y prioridad conservan filtros, autorización, totales y paginación. La regresión de filtros sigue usando sus contratos.
+- **LSP.** PostgreSQL y memoria comparten 16 casos y un escenario HTTP por adaptador. La suite amplía el contrato con versión, conflicto, parche idéntico, historial y ausencia. Solo PostgreSQL se usa para demostrar transacciones y durabilidad.
+- **ISP.** El router recibe `TaskHistoryReader` como capacidad separada. Los contratos de lectura y escritura personales, consultas ADMIN y Firebase siguen acotados a sus consumidores.
+- **DIP.** `server.ts` entrega el repositorio PostgreSQL para el CRUD y el historial por separado. El montaje alternativo de `createApp` conserva sus pruebas con dependencias controladas.
 
-1. Proponer `task_history` con ID de evento, FK `task_id`, estado anterior, estado nuevo, UID del actor y fecha del evento. Con `ON DELETE CASCADE`, el historial acompaña a la tarea durante su vida y se elimina con ella, preservando el borrado físico. Registrar solo transiciones efectivas. Mantener los estados permitidos por el esquema y evitar copias de títulos o descripciones.
-2. Mantener el contrato de actualización personal y resolver la transacción dentro del adaptador PostgreSQL, con un cliente obtenido del pool. Usar `BEGIN`, leer la tarea del propietario con bloqueo de fila para obtener su estado anterior, ejecutar el parche y, si cambió el estado, insertar el evento con el mismo cliente. Confirmar con `COMMIT`. Al fallar, intentar `ROLLBACK`, conservar el fallo original y devolver o descartar el cliente en `finally` según el resultado de la limpieza. Una tarea ajena o ausente conserva el resultado previsto y queda sin evento.
-3. Usar PostgreSQL desechable para probar confirmación de ambos cambios y rollback. Instalar únicamente allí un trigger de prueba en `task_history` que rechace el INSERT. Verificar desde otra conexión que, tras el fallo, el estado, la fecha de actualización y el número de eventos permanecen iguales. Retirar el trigger en la limpieza del ensayo. El montaje HTTP habitual conserva sus contratos y la inyección actual.
-4. La Fase 08 ampliaría las restricciones e invariantes. La Fase 09 incorporaría una versión esperada y una prueba coordinada con dos clientes. La Fase 10 verificaría tarea e historial tras recrear PostgreSQL con el mismo volumen. [Propuesta ACID](acid.md#propuesta-para-fases-07-a-10--historial-de-operaciones)
+[Pruebas de la regresión](pruebas.md#fases-07-a-10--regresión-acid-y-solid) · [Diseño ACID](acid.md)

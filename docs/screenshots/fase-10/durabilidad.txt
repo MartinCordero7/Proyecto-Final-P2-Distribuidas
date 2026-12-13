@@ -1,0 +1,16 @@
+Fase 10 · Durabilidad de datos sintéticos
+Casos DUR-CP01 a DUR-CP05 aprobados.
+
+Configuración PostgreSQL: {"fsync":"on","database":"securetask_lsp_test","data_directory":"/var/lib/postgresql/data","full_page_writes":"on","synchronous_commit":"on"}
+Volumen verificado: securetask-p2-acid-validation_pg_demo_data
+Antes del reinicio · SQL: {"task":{"id":"bf337836-f20f-4d32-aaae-e9228e95e569","status":"completed","version":3,"updatedAt":"2026-12-13T14:31:57.490701+00:00"},"events":[{"id":"8f03f5cc-9cb1-4d06-9790-8670afb25f01","changedAt":"2026-12-13T14:31:57.491092+00:00","newStatus":"completed","taskVersion":3,"previousStatus":"in_progress"},{"id":"3aebe8e0-e582-4332-bddf-2592fb375eb2","changedAt":"2026-12-13T14:31:57.482307+00:00","newStatus":"in_progress","taskVersion":2,"previousStatus":"pending"}]}
+Huella SHA-256 inicial (SQL y API): ec4140d7b5371cc958de1af7b627ee91d7ae86f7c4b885c69333556bdba4ec28
+DUR-CP01/03/04 reinicio, SQL y API · contenedor 48466c04d743 · volumen idéntico · versión 3 · 2 eventos · SHA-256 ec4140d7b5371cc958de1af7b627ee91d7ae86f7c4b885c69333556bdba4ec28
+DUR-CP02/03/04 recreación, SQL y API · contenedor 5661b4f37295 · volumen idéntico · versión 3 · 2 eventos · SHA-256 ec4140d7b5371cc958de1af7b627ee91d7ae86f7c4b885c69333556bdba4ec28
+DUR-CP05 SIGKILL y recuperación, SQL y API · contenedor 5661b4f37295 · volumen idéntico · versión 3 · 2 eventos · SHA-256 ec4140d7b5371cc958de1af7b627ee91d7ae86f7c4b885c69333556bdba4ec28
+
+El script comparó el snapshot completo por igualdad y con la misma huella en las tres recuperaciones.
+CP15 · reinicio ordenado de la pila aislada:
+Pila temporal antes del reinicio: GET /api/health -> HTTP 200.
+CP15 aprobado: la identidad y la tarea se conservaron después de reiniciar los servicios.
+Pila temporal después del reinicio: GET /api/health -> HTTP 200.

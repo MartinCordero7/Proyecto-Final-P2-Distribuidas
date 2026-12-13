@@ -13,7 +13,7 @@ test('CP08, CP09 y CP10 crear, editar, completar y eliminar desde el panel', asy
 
   await page.getByRole('link', { name: 'Editar tarea: Preparar la defensa' }).click();
   await page.getByLabel('Título').fill('Ensayar la defensa');
-  await page.getByLabel('Estado').selectOption('in_progress');
+  await page.getByRole('combobox', { name: /^Estado/ }).selectOption('in_progress');
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Cambios guardados.' })).toBeVisible();
   await expect(page.getByRole('row', { name: /Ensayar la defensa/ })).toContainText('En progreso');
@@ -50,7 +50,7 @@ test('CP11 el propietario lo decide el backend y los demás reciben 404', async 
   expect(await listed.json()).toEqual({ data: [] });
   const denied = [
     await request.get(path, { headers }),
-    await request.patch(path, { headers, data: { title: 'Otro título' } }),
+    await request.patch(path, { headers, data: { title: 'Otro título', version: task.version } }),
     await request.delete(path, { headers }),
   ];
   for (const response of denied) {
@@ -76,7 +76,7 @@ test('SRP conserva Location, la validación del PATCH y el DELETE sin cuerpo', a
   const path = `/api/tasks/${task.id}`;
   expect(created.headers().location).toBe(path);
 
-  const malformedId = await request.patch('/api/tasks/id-invalido', { headers, data: { status: 'completed' } });
+  const malformedId = await request.patch('/api/tasks/id-invalido', { headers, data: { status: 'completed', version: task.version } });
   expect(malformedId.status()).toBe(400);
   expect(await malformedId.json()).toMatchObject({ error: { code: 'INVALID_INPUT' } });
 
@@ -84,10 +84,10 @@ test('SRP conserva Location, la validación del PATCH y el DELETE sin cuerpo', a
   expect(emptyPatch.status()).toBe(400);
   expect(await emptyPatch.json()).toMatchObject({ error: { code: 'INVALID_INPUT' } });
 
-  const patched = await request.patch(path, { headers, data: { status: 'completed' } });
+  const patched = await request.patch(path, { headers, data: { status: 'completed', version: task.version } });
   expect(patched.status()).toBe(200);
   const { data: updated } = await patched.json();
-  expect(updated).toEqual({ ...task, status: 'completed', updatedAt: expect.any(String) });
+  expect(updated).toEqual({ ...task, status: 'completed', version: task.version + 1, updatedAt: expect.any(String) });
   const read = await request.get(path, { headers });
   expect(read.status()).toBe(200);
   expect(await read.json()).toEqual({ data: updated });

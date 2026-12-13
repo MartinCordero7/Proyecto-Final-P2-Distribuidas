@@ -182,6 +182,8 @@ td { color: #48536c; vertical-align: middle; }
 .icon-button { border: 0; display: inline-grid; place-items: center; min-width: 32px; min-height: 34px; color: var(--accent-dark); background: transparent; border-radius: 8px; }
 .icon-button.destructive { color: #ae2d48; }
 .task-form { max-width: 690px; padding: clamp(17px, 3vw, 27px); }
+.task-edit { display: grid; gap: 20px; }
+.task-history .section-heading { padding: 0; flex-wrap: wrap; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
 .optional { color: var(--muted); font-size: .78rem; font-weight: 400; }
 .form-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 5px; }

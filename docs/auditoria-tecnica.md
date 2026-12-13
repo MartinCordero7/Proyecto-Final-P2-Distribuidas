@@ -150,6 +150,8 @@ Seguimiento de la Fase 06. **SOLID-005 quedó cerrado** para la composición de 
 
 ### ACID
 
+Seguimiento de fases 07 a 10. **ACID-001**, **ACID-002**, **ACID-003** y **ACID-004** quedaron cerrados para la operación de actualización e historial evaluada. Se comprobó rollback por un fallo real de PostgreSQL, rechazo de escrituras inválidas, conflicto de dos sesiones, persistencia tras reinicio y recreación, y recuperación de transacciones confirmadas en el entorno desechable. [Resultados separados y límites de la evidencia](acid.md)
+
 | ID y requisito | Evidencia e impacto | Prioridad y fase | Propuesta y criterio de aceptación |
 | --- | --- | --- | --- |
 | ACID-001 · Atomicidad | Las transacciones explícitas corresponden a la migración. El CRUD actual escribe por sentencia y falta un escenario de negocio que revierta dos escrituras relacionadas. [Migración, líneas 6–23](../backend/src/migrate.ts#L6) · [Escrituras, líneas 49–78](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/tasks.ts#L49) | Alta · 07 | Escribir tarea e historial con un cliente. Una prueba confirma ambas escrituras y otra provoca fallo intermedio y verifica rollback completo. |

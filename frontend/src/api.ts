@@ -17,6 +17,15 @@ export interface Task extends TaskInput {
   ownerUid: string;
   createdAt: string;
   updatedAt: string;
+  version: number;
+}
+
+export interface TaskHistoryEvent {
+  id: string;
+  previousStatus: Task['status'];
+  newStatus: Task['status'];
+  changedAt: string;
+  taskVersion: number;
 }
 
 export interface Profile {
@@ -29,6 +38,16 @@ export interface Profile {
 }
 
 interface RequestOptions { method?: string; body?: unknown; signal?: AbortSignal }
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+  }
+}
+
+export function isTaskVersionConflict(error: unknown) {
+  return error instanceof ApiError && error.status === 409 && error.code === 'TASK_VERSION_CONFLICT';
+}
 
 export async function request<T>(user: User, path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, signal } = options;
@@ -55,8 +74,8 @@ export async function request<T>(user: User, path: string, options: RequestOptio
   if (response.status === 204) return undefined as T;
 
   const result = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(result?.error?.fields?.[0]?.message ??
-    result?.error?.message ?? 'El servicio no está disponible. Vuelve a intentarlo.');
+  if (!response.ok) throw new ApiError(result?.error?.fields?.[0]?.message ??
+    result?.error?.message ?? 'El servicio no está disponible. Vuelve a intentarlo.', response.status, result?.error?.code);
   return result.data as T;
 }
 

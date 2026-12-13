@@ -1,51 +1,96 @@
-# Diagnóstico ACID
+# Propiedades ACID en SecureTask 2.0
 
-El diagnóstico distingue las garantías del motor, las decisiones del código y los escenarios reproducidos durante la auditoría. Los resultados de PostgreSQL y el alcance de la ejecución se conservan con la [evidencia del entorno](screenshots/fase-01/verificacion-entorno.txt) y el [informe técnico](auditoria-tecnica.md#pruebas-y-ejecución).
+Las fases 07 a 10 se ejecutaron conjuntamente. El escenario de negocio es cambiar el estado de una tarea propia y consultar su historial. Cada fase conserva sus resultados y criterios de aceptación.
 
-## Persistencia y conexiones
+## Fase 07 · Atomicidad
 
-`server.ts` crea un `pg.Pool` con máximo de 10 conexiones, espera de conexión de 5 s y límite de sentencia de 10 s. Aplica la migración antes de escuchar, registra fallos de conexiones inactivas y cierra el pool al terminar el servidor. El CRUD usa `pool.query` por operación. El migrador obtiene un cliente dedicado, ejecuta las sentencias mediante ese cliente y lo devuelve al pool en `finally`. Las consultas CRUD filtran o parametrizan valores mediante `$1` y siguientes, y la selección de columnas es fija. El listado de sistema usa `LIMIT/OFFSET` y lee una fila adicional para calcular `hasNext`. Estos mecanismos se inspeccionaron en [arranque y cierre, líneas 6–36](../backend/src/server.ts#L6), [migración, líneas 4–23](../backend/src/migrate.ts#L4) y [repositorio, líneas 37–96](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/tasks.ts#L37).
+**Diagnóstico.** El migrador tenía una transacción explícita. La edición de tareas ejecutaba una sola sentencia, así que faltaba demostrar dos escrituras de negocio que debieran confirmarse o revertirse juntas.
 
-| Propiedad | Evidencia del motor y de SecureTask | Estado |
+**Operación.** `TaskRepository.update` obtiene un cliente del pool. En ese cliente comienza la transacción, bloquea la tarea propia y compara la versión, aplica el parche y registra una fila de historial si el estado cambió. Espera `COMMIT` antes de responder. Si falla una consulta, intenta `ROLLBACK`, preserva el error original y libera el cliente. Si falla el rollback, el pool descarta el cliente. [Transacción y consultas](../backend/src/task-repository.ts#L39)
+
+**Demostración.** ACI-CP01 confirma el cambio y el evento. El disparador de integración de ACI-CP02 comprueba que ya se ejecutó el UPDATE y devuelve `P0702` al intentar insertar el historial. Una conexión independiente compara la fila completa y sus eventos antes y después del rollback. ACI-CP03 comprueba una edición sin cambio de estado y un parche idéntico. ACI-CP04 conserva la protección por propietario y ACI-CP05 comprueba una edición válida posterior y clientes devueltos al pool. Atomicidad abarca la tarea y su historial en PostgreSQL. [Evidencia de Atomicidad](screenshots/fase-07/atomicidad.txt)
+
+```mermaid
+flowchart TD
+  A["PATCH con UID autenticado y versión esperada"] --> B["BEGIN en un cliente PostgreSQL"]
+  B --> C["SELECT por UID e ID con FOR UPDATE"]
+  C --> D{"¿Tarea propia y versión vigente?"}
+  D -->|"Ausente o ajena"| E["COMMIT sin escrituras · HTTP 404"]
+  D -->|"Versión obsoleta"| F["COMMIT sin escrituras · HTTP 409"]
+  D -->|"Versión vigente"| G{"¿Hay cambios efectivos?"}
+  G -->|"No"| H["COMMIT · misma tarea y versión"]
+  G -->|"Sí"| I["UPDATE condicionado por UID, ID y versión"]
+  I --> J{"¿Cambió el estado?"}
+  J -->|"Sí"| K["INSERT del cambio y versión del UPDATE"]
+  J -->|"No"| L["COMMIT · HTTP 200"]
+  K --> L
+  I -.->|"Fallo"| M["ROLLBACK y liberación · HTTP 500"]
+  K -.->|"Fallo"| M
+  L -.->|"Fallo de COMMIT"| M
+```
+
+[Abrir versión editable del flujo en draw.io](screenshots/fase-07/transaccion-acid.drawio)
+
+## Fase 08 · Consistencia
+
+**Diagnóstico.** Zod y PostgreSQL ya limitaban estados y prioridades. Hacían falta las restricciones del historial y pruebas que comprobasen directamente el esquema.
+
+| Garantía | Aplicación | PostgreSQL |
 | --- | --- | --- |
-| Atomicidad | PostgreSQL ejecuta cada escritura CRUD individual en una transacción implícita. El migrador ya usa `BEGIN`, `COMMIT` y `ROLLBACK` para el esquema y sus registros. Falta un escenario de negocio multiescritura y una prueba del rollback. [Migrador, líneas 6–23](../backend/src/migrate.ts#L6) · [CRUD, líneas 49–78](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/tasks.ts#L49) | Parcialmente demostrada en infraestructura por inspección |
-| Consistencia | Restricciones SQL y Zod protegen invariantes complementarias. Playwright demostró propiedad y rechazo de campos fuera del contrato. Falta un escenario que verifique directamente restricciones SQL y coherencia futura entre tarea e historial. [DDL, líneas 1–13](../backend/migrations/001_tasks.sql#L1) · [Esquemas, líneas 6–24](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/tasks.ts#L6) · [CP11, líneas 33–56](../tests/e2e/tasks.spec.ts#L33) | Parcialmente demostrada |
-| Aislamiento | `read committed` observado. El bloqueo consultivo protege la migración. CRUD usa bloqueos de filas propios del motor, con actualizaciones solapadas sin comprobación de versión. Las pruebas existentes no coordinan dos clientes que escriben sobre una misma tarea. [Migración, líneas 8–16](../backend/src/migrate.ts#L8) · [Actualización, líneas 65–73](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/tasks.ts#L65) | No demostrado para concurrencia de negocio |
-| Durabilidad | La pila auditada usa `synchronous_commit=on`, `fsync=on` y `full_page_writes=on`. CP15 recuperó por API la misma tarea y el UID emulado tras una parada y arranque controlados, con sus volúmenes preservados. [Volúmenes, líneas 30–60](../compose.emulator.yaml#L30) · [CP15, líneas 38–57](../scripts/test-persistence.mjs#L38) | Demostrada ante reinicio ordenado para el CRUD actual |
+| Identidad y propiedad | El UID viene del token. La edición y la consulta filtran por ese UID. El cliente solo envía campos permitidos del parche. | `tasks.owner_uid` y `task_history.changed_by` son obligatorios y tienen un máximo de 128 caracteres. El actor de historial debe ser no vacío. |
+| Estado y prioridad | Zod acepta los valores actuales y valida la versión como entero positivo en el rango de PostgreSQL. | Se conservan los `CHECK` de tareas. Los dos estados del evento pertenecen al mismo conjunto y deben diferir. |
+| Tarea y evento | La operación usa el estado bloqueado y el estado y versión devueltos por el UPDATE. Se registra un único evento por transición efectiva. | La FK referencia una tarea existente y la cascada elimina sus eventos al borrarla. El par `task_id, task_version` es único. `tasks.version >= 1` y `task_history.task_version >= 2`. |
 
-### Atomicidad
+La correspondencia entre el actor, el propietario y la transición efectiva pertenece a la operación transaccional. Las restricciones del historial garantizan la integridad declarada de cada fila. El historial empieza con la migración `002_task_history.sql`, tiene el mismo ciclo de vida que la tarea y se presenta sin identificadores de Firebase. El índice único sirve para consultar por tarea y versión descendente. La lectura devuelve todos los cambios de estado de una tarea. Para el volumen académico actual se usa una sola consulta y se deja la paginación como cambio posterior si el historial crece.
 
-La migración sí requiere confirmar juntas varias escrituras. Crea o consulta `schema_migrations`, aplica los SQL pendientes y registra cada nombre bajo el mismo cliente y la misma transacción. `pg_advisory_xact_lock` serializa migradores cooperativos y se libera al terminar la transacción. El bloque `catch` intenta rollback y relanza. Si el rollback también falla, el error de limpieza puede sustituir al fallo original. Falta una prueba que provoque una migración fallida y compruebe esquema y registro. El CRUD actual crea, modifica o borra una sola fila con una sentencia, de modo que una transacción adicional sería redundante para ese alcance. La retirada del rol combina dos llamadas a Firebase, una frontera externa a PostgreSQL. [Migración, líneas 6–23](../backend/src/migrate.ts#L6) · [Operaciones de rol, líneas 12–16](../backend/src/admin-role.ts#L12) · [Transacciones en PostgreSQL 17](https://www.postgresql.org/docs/17/tutorial-transactions.html)
+**Demostración.** CON-CP01 a CON-CP09 comprueban los valores admitidos, el rechazo HTTP, las restricciones SQL, la cascada y el acceso. PostgreSQL devolvió `23514` para valores fuera de restricciones, `23503` para una tarea inexistente, `23502` para una versión nula y `23505` para un duplicado. CON-CP10 aplicó ambas migraciones desde un esquema vacío y volvió a ejecutar el migrador con datos. La actualización aislada desde 001 también conservó los atributos originales con el historial vacío. [Modelo SQL](../backend/migrations/002_task_history.sql) · [Validación](../backend/src/task-input.ts) · [Evidencia de Consistencia](screenshots/fase-08/consistencia.txt)
 
-### Consistencia
+## Fase 09 · Aislamiento
 
-| Invariante | Aplicación | PostgreSQL |
-| --- | --- | --- |
-| Identidad de tarea | Se valida UUID en rutas individuales. | UUID como clave primaria con `gen_random_uuid()`. |
-| Dueño | El UID sale del token verificado. Alta, listados personales, consulta, edición y borrado usan ese UID. El objeto estricto rechaza `ownerUid` enviado por el cliente. | `owner_uid varchar(128) NOT NULL` e índice de listado. Carece de FK local porque la identidad vive en Firebase, y de restricción de UID no vacío. La propiedad depende del predicado de la aplicación, sin RLS en la migración. |
-| Título y descripción | Zod recorta ambos, exige título no vacío y limita longitudes. | `varchar(120)` y `varchar(2000)`, ambos `NOT NULL`. El `CHECK` de título usa `btrim`, cuyo recorte por defecto difiere del de JavaScript para otros espacios. `description` tiene default vacío. |
-| Estado y prioridad | Enumeraciones y defaults `pending` y `medium` al crear. Un parche vacío se rechaza. El modelo actual permite cualquier transición entre estados válidos. | Ambos campos tienen `NOT NULL` y `CHECK` con los mismos valores. Los defaults de estado y prioridad pertenecen a la API. |
-| Fechas | `UPDATE` asigna `statement_timestamp()`. | Fechas con zona, `NOT NULL` y `DEFAULT now()` al insertar. |
+**Diagnóstico.** Dos ediciones podían enviar datos de una lectura anterior y sobrescribir cambios confirmados. El UPDATE filtraba por tarea y propietario.
 
-La eliminación de una identidad en Firebase carece de una FK o cascada hacia PostgreSQL. Una fila puede conservar el UID histórico. La política futura debe decidir si ese vínculo se conserva o se depura y cómo se documenta en los reportes, según los requisitos de retención que se aprueben. Las restricciones actuales y su relación con los predicados se verifican en [DDL, líneas 1–13](../backend/migrations/001_tasks.sql#L1), [Zod, líneas 6–24](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/tasks.ts#L6), [SQL, líneas 42–79](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/tasks.ts#L42) y [UID tomado de la sesión, líneas 99–120](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/tasks.ts#L99).
+**Operación.** El PATCH exige la versión conocida por el cliente. PostgreSQL usa `READ COMMITTED`. `SELECT ... FOR UPDATE` bloquea la fila propia y obtiene el estado de la versión que puede editarse. Una petición que esperaba el bloqueo compara la versión vigente al obtenerlo. El UPDATE incluye de nuevo propietario, identificador y versión. Una edición efectiva incrementa la versión en uno. Un parche idéntico con versión vigente conserva versión, fecha e historial. Si la tarea es propia y la versión queda obsoleta, responde 409. Si el propietario no coincide o falta la tarea, responde 404 antes de comprobar la versión. [Repositorio](../backend/src/task-repository.ts) · [Contrato HTTP](../backend/src/tasks.ts) · [Aislamiento de PostgreSQL 17](https://www.postgresql.org/docs/17/transaction-iso.html)
 
-### Aislamiento
+**Demostración.** AIS-CP01/02/06 comprueban versión vigente, conflicto y recuperación. En AIS-CP03/05 una tercera sesión retiene la fila hasta verificar dos PID distintos de las peticiones HTTP bloqueados en `pg_stat_activity`. En tres rondas hubo un 200 y un 409, un incremento y un único evento correspondiente al ganador. AIS-CP04 bloquea de forma controlada el INSERT posterior al UPDATE y lee desde otra sesión antes de la confirmación. La lectura conserva versión 1 e historial vacío hasta el COMMIT. AIS-CP07 conserva el 404 para otra cuenta. La protección comprobada es la edición concurrente sobre la misma versión de una tarea. [Evidencia de Aislamiento](screenshots/fase-09/aislamiento.txt)
 
-Cada sentencia ve datos confirmados según su instantánea bajo `READ COMMITTED`. Dos `UPDATE` sobre la misma fila se coordinan mediante los bloqueos del motor. El segundo puede aplicar su escritura después de que el primero confirme, porque `WHERE` compara propietario e ID y sigue coincidiendo. En el mismo campo puede prevalecer la última escritura confirmada. Un parche de campos disjuntos puede conservar ambos cambios mediante `COALESCE`. El formulario de edición envía todos los campos, lo que amplía la posibilidad de sobrescribir un valor leído antes. Si gana un borrado, la actualización que ya no encuentra la fila devuelve 404. Estos son efectos previstos a partir del código y la semántica del motor. Falta reproducirlos con dos conexiones coordinadas. El recuento administrativo combina lecturas de Firebase y PostgreSQL, y cada fuente conserva su propio momento de observación. [Actualización y borrado, líneas 65–78](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/tasks.ts#L65) · [Formulario, líneas 153–166](../frontend/src/tasks.tsx#L153) · [Estadísticas, líneas 87–89](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas/blob/5540109d4d7713dc3a3a71fe3237f14124f00ef6/backend/src/app.ts#L87) · [Aislamiento en PostgreSQL 17](https://www.postgresql.org/docs/17/transaction-iso.html)
+**Interfaz.** El formulario mantiene el borrador si recibe 409. El usuario puede revisarlo y decidir cargar explícitamente la versión actual descartando ese borrador. El listado permite actualizar los datos si la acción rápida de completar encuentra un conflicto. Ninguno reenvía un PATCH automáticamente. [Formulario y listado](../frontend/src/tasks.tsx) · [Pruebas de navegador](../tests/e2e/task-history.spec.ts)
 
-### Durabilidad
+## Fase 10 · Durabilidad
 
-`pg_data` en modo real y `pg_demo_data` en el emulado montan `/var/lib/postgresql/data`. Firebase Emulator conserva una exportación en un volumen distinto al apagarse ordenadamente. CP15 comprueba la identidad emulada y el registro mediante la API tras `stop/up`. Los ajustes WAL observados respaldan la configuración de persistencia local del motor. El ensayo cubre un reinicio planificado, con el mismo volumen. Recuperación ante caída abrupta, pérdida del volumen, restauración o persistencia del historial futuro quedan fuera de la evidencia obtenida. [Compose real, líneas 59–72](../compose.yaml#L59) · [Compose emulado, líneas 30–60](../compose.emulator.yaml#L30) · [Exportación de Auth, línea 19](../firebase/Dockerfile#L19) · [WAL en PostgreSQL 17](https://www.postgresql.org/docs/17/runtime-config-wal.html)
+**Diagnóstico.** CP15 probaba la persistencia de una tarea y su identidad emulada tras una parada y arranque planificados. Faltaba demostrar la recuperación del historial confirmado tras sustituir el contenedor PostgreSQL.
 
-## Propuesta para Fases 07 a 10 · Historial de operaciones
+**Operación y demostración.** El script de durabilidad crea una tarea sintética y confirma dos transiciones. Captura versión, estado, fechas e IDs de los dos eventos. Compara los datos mediante SQL y la API y calcula la misma huella determinista antes y después de cada intervención. Usa el volumen `securetask-p2-acid-validation_pg_demo_data` montado en `/var/lib/postgresql/data`. Se verificaron `fsync=on`, `synchronous_commit=on` y `full_page_writes=on`. El repositorio espera la confirmación y el motor PostgreSQL proporciona las garantías de WAL. [Script](../scripts/test-durability.mjs) · [WAL en PostgreSQL 17](https://www.postgresql.org/docs/17/runtime-config-wal.html)
 
-Diseñar una tabla de eventos asociada a cada operación confirmada, con identificador propio, ID de tarea, tipo de operación, versión resultante, fecha y actor acotado al caso de auditoría. Evitar copiar títulos, descripciones y credenciales en el historial. Definir una política explícita para conservar el evento de borrado con el esquema actual de eliminación física. Una FK directa a una tarea borrada impediría esa conservación, por lo que se puede mantener un identificador histórico sin FK con escritura exclusivamente transaccional. Si se requiere integridad referencial durable, evaluar una tabla de identidad persistente o un cambio de modelo de borrado como decisión de diseño posterior.
+DUR-CP01 a DUR-CP04 verifican reinicio, recreación con el mismo volumen y equivalencia por ambas vías. DUR-CP05 comprueba la recuperación del servicio de datos tras terminar abruptamente el proceso del contenedor desechable. El alcance de la evidencia es el mismo volumen local con las transacciones confirmadas. Quedan fuera la pérdida de volumen, la recuperación ante desastres y los fallos físicos de almacenamiento. [Evidencia de Durabilidad](screenshots/fase-10/durabilidad.txt)
 
-| Fase | Escenario previsto | Aceptación |
-| --- | --- | --- |
-| 07 · Atomicidad | Actualizar una tarea y registrar el evento con el mismo cliente en `BEGIN/COMMIT`. Inducir un fallo controlado al insertar el evento en una prueba de integración. | En éxito quedan cambio y evento. En fallo ambos se revierten, se conserva la causa original y se libera el cliente. |
-| 08 · Consistencia | Definir restricciones del historial para operación, versión y duplicados. Probar estado, prioridad y título inválidos por API y directamente en PostgreSQL, además de identidad ajena. | PostgreSQL rechaza valores inválidos dentro de su contrato. La API rechaza los que le competen y cada operación confirmada registra un único evento coherente y autorizado. |
-| 09 · Aislamiento | Agregar una versión monotónica. Actualizar con propietario, ID y versión esperada en el mismo predicado y registrar el evento solo tras una transición efectiva. Lanzar dos operaciones con la misma versión y sincronizarlas con una barrera de prueba. | Una confirma y la otra recibe un conflicto real (409 si se elige un campo de versión en la API). Hay un único evento ganador. IDs ajenos o ausentes siguen respondiendo 404. Si se adopta `If-Match`, revisar la semántica de 412. |
-| 10 · Durabilidad | Confirmar cambio y evento, conservar el volumen y recrear el servicio PostgreSQL de prueba. Leer ambos de nuevo por conexiones nuevas. | Coinciden la versión y el evento confirmado. Se documentan por separado el ensayo de reinicio y el alcance de cualquier prueba de recuperación. |
+## Contrato de edición e historial
 
-Mantener `READ COMMITTED` mientras los invariantes queden protegidos por el predicado de versión, restricciones y una transacción local. Si una regla futura abarca varias filas, evaluar el bloqueo explícito o aislamiento más fuerte con una política de reintentos probada. Las llamadas a Firebase quedan fuera de la transacción de tareas.
+- Crear o consultar devuelve `version` como número, inicialmente 1.
+- `PATCH /api/tasks/:id` exige `version` y al menos un campo de la tarea. Ejemplo de cuerpo `{"version":1,"status":"completed"}`. Devuelve la tarea con la versión resultante.
+- Una versión inválida o falta de campos produce `400 INVALID_INPUT`. Una versión desactualizada para una tarea propia devuelve `409 TASK_VERSION_CONFLICT`. La ausencia y la propiedad ajena devuelven `404 NOT_FOUND`.
+- `GET /api/tasks/:id/history` exige sesión y propiedad. Devuelve `{ data: [...] }` ordenado por `taskVersion` descendente. Cada elemento contiene `id`, `previousStatus`, `newStatus`, `changedAt` y `taskVersion`. Una tarea propia sin transiciones devuelve una lista vacía.
+
+[Historial visible en el panel](screenshots/fase-08/historial.png) · [Handlers de tareas](../backend/src/tasks.ts)
+
+## Defensa de cuatro minutos
+
+Prepara la [pila de validación aislada y variables PowerShell](pruebas.md#preparar-la-pila-acid). Usa cuatro segmentos de un minuto. Los comandos Vitest seleccionan grupos de pruebas y mantienen sus identificadores.
+
+| Tiempo | Acción y comando PowerShell |
+| --- | --- |
+| 0:00–1:00 | Muestra `BEGIN` y `COMMIT` y ejecuta `npm.cmd test -- backend/tests/task-acid.test.ts -t ACI-CP --reporter=verbose`. Señala el éxito y el SQLSTATE de rollback con la fila completa conservada. |
+| 1:00–2:00 | Abre la migración y ejecuta `npm.cmd test -- backend/tests/task-acid.test.ts -t CON-CP05 --reporter=verbose` para mostrar el rechazo directo de estados iguales. Abre el historial en una tarea sintética. |
+| 2:00–3:00 | Ejecuta `npm.cmd test -- backend/tests/task-acid.test.ts -t AIS-CP03 --reporter=verbose`. Muestra los dos PID esperando, 200/409, versión 2 y el único evento. |
+| 3:00–4:00 | Muestra las huellas registradas antes y después de la recreación. En una sesión con más tiempo, ejecuta `node scripts/test-durability.mjs --crash` y compara los valores por SQL y API mientras el contenedor recupera la salud. |
+
+## Propuesta para la Fase 11 · Excepciones
+
+| HTTP actual | Diagnóstico y alcance propuesto |
+| --- | --- |
+| 400 | Zod y el parser ya distinguen datos y cuerpos inválidos. Unificar el formato de errores de campos y conservar su ubicación y mensajes seguros. |
+| 401 y 403 | El guard separa credencial faltante, inválida o revocada de falta de permisos. Conservar `WWW-Authenticate` y distinguir fallos del proveedor por disponibilidad. |
+| 404 y 409 | Propiedad y ausencia conservan 404. El 409 se usa para el conflicto de versión verificable en una tarea propia. Documentar ambos sin revelar recursos ajenos. |
+| 500 | El fallback oculta detalles SQL. Clasificar violaciones por restricción y contexto, conservar las causas de la transacción y la limpieza internamente y probar fallos inesperados. Evitar traducir cualquier SQLSTATE de integridad en un error de usuario por defecto. |
+| 503 | Evaluar una respuesta específica para PostgreSQL o Firebase temporalmente indisponibles cuando se pueda reproducir la causa. Los fallos no clasificados mantienen el 500 genérico actual. |
+
+La propuesta se limita al manejo centralizado de errores, traducción en adaptadores y pruebas de cada respuesta. [Handler actual](../backend/src/errors.ts) · [Auditoría de excepciones](excepciones.md)

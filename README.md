@@ -169,7 +169,8 @@ También puedes pasar `uid:UID_DE_FIREBASE`. Para el modo real, usa `docker comp
 | GET | `/api/tasks` | Sesión válida, tareas propias | 200 |
 | POST | `/api/tasks` | Sesión válida | 201 |
 | GET | `/api/tasks/:id` | Propietario | 200 |
-| PATCH | `/api/tasks/:id` | Propietario | 200 |
+| GET | `/api/tasks/:id/history` | Propietario | 200 |
+| PATCH | `/api/tasks/:id` | Propietario, versión vigente | 200 |
 | DELETE | `/api/tasks/:id` | Propietario | 204 |
 | GET | `/api/admin/users` | ADMIN | 200 |
 | GET | `/api/admin/tasks` | ADMIN | 200 |
@@ -177,7 +178,9 @@ También puedes pasar `uid:UID_DE_FIREBASE`. Para el modo real, usa `docker comp
 
 Las rutas protegidas reciben `Authorization: Bearer <ID_TOKEN>`. Las respuestas incluyen `data` o `error`, salvo HTTP 204 que devuelve cuerpo vacío. Las solicitudes inválidas reciben 400, las sesiones inválidas reciben 401, la falta de permiso administrativo recibe 403 y las tareas inexistentes o ajenas reciben 404. El límite por IP devuelve 429 y los errores internos controlados reciben 500.
 
-Para crear una tarea, envía `title` y, opcionalmente, `description`, `status` y `priority`. Los estados API son `pending`, `in_progress` y `completed`. Las prioridades son `low`, `medium` y `high`. En `PATCH` envía los campos que deseas cambiar. El backend determina el propietario con el UID autenticado.
+Para crear una tarea, envía `title` y, opcionalmente, `description`, `status` y `priority`. Los estados API son `pending`, `in_progress` y `completed`. Las prioridades son `low`, `medium` y `high`. Al crear o consultar obtienes `version`. En `PATCH` envía esa versión y al menos un campo de tarea, por ejemplo `{"version":1,"status":"completed"}`. Un cambio efectivo incrementa la versión. Un parche idéntico conserva la versión y la fecha. Ante un `409 TASK_VERSION_CONFLICT` en una tarea propia, el formulario permite recuperar la edición confirmada. El backend obtiene el propietario del UID autenticado.
+
+El cambio de estado y su evento se confirman en una sola transacción. En **Editar tarea → Ver historial**, el propietario puede consultar estados, fechas y versiones resultantes. La API devuelve los eventos del más reciente por versión al más antiguo, o una lista vacía si aún no hay cambios. Al borrar la tarea se elimina su historial. [Diseño y evidencias ACID](docs/acid.md)
 
 `GET /api/admin/users` responde con `items` y `nextCursor`. Envía el valor como `?cursor=...` para avanzar. `GET /api/admin/tasks?page=1` devuelve `items` y `hasNext`. Ambos listados usan páginas de 25 registros.
 

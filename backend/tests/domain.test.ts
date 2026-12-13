@@ -14,7 +14,8 @@ describe('validación de tareas', () => {
     expect(createTask.safeParse({ title: 'Tarea', ownerUid: 'otro' }).success).toBe(false);
     expect(createTask.safeParse({ title: 'Tarea', status: 'archived' }).success).toBe(false);
     expect(updateTask.safeParse({}).success).toBe(false);
-    expect(updateTask.parse({ status: 'completed' })).toEqual({ status: 'completed' });
+    expect(updateTask.safeParse({ version: 1 }).success).toBe(false);
+    expect(updateTask.parse({ status: 'completed', version: 1 })).toEqual({ status: 'completed', version: 1 });
   });
 });
 

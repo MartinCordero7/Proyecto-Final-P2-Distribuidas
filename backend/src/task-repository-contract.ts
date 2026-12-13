@@ -10,7 +10,23 @@ export type Task = {
   priority: CreateTaskInput['priority'];
   createdAt: Date;
   updatedAt: Date;
+  version: number;
 };
+
+export type TaskUpdateResult = { kind: 'ok'; task: Task } | { kind: 'missing' } | { kind: 'conflict' };
+
+export type TaskHistoryEvent = {
+  id: string;
+  previousStatus: Task['status'];
+  newStatus: Task['status'];
+  changedAt: Date;
+  taskVersion: number;
+};
+
+export interface TaskHistoryReader {
+  /** Devuelve undefined si la tarea no existe o es ajena. Orden por versión descendente. */
+  listHistory(ownerUid: string, id: string): Promise<TaskHistoryEvent[] | undefined>;
+}
 
 export interface TaskReader {
   /** Ordena por instante de creación descendente y, en empate, por UUID descendente. */
@@ -22,8 +38,8 @@ export interface TaskReader {
 export interface TaskWriter {
   /** Asigna un UUID, el propietario indicado y las fechas de creación y actualización. */
   create(ownerUid: string, task: CreateTaskInput): Promise<Task>;
-  /** Conserva ID, propietario, fecha de creación y campos omitidos. Devuelve undefined si está ausente. */
-  update(ownerUid: string, id: string, patch: UpdateTaskInput): Promise<Task | undefined>;
+  /** Ausencia antes de comprobar versión. Un parche idéntico conserva versión y fecha. */
+  update(ownerUid: string, id: string, patch: UpdateTaskInput): Promise<TaskUpdateResult>;
   /** Devuelve true al eliminar una tarea propia. Para una ajena, inexistente o ya borrada, devuelve false. */
   remove(ownerUid: string, id: string): Promise<boolean>;
 }

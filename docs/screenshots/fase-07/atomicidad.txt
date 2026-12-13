@@ -1,0 +1,13 @@
+Fase 07 · Atomicidad en PostgreSQL desechable
+Todos los registros pertenecen a tareas sintéticas.
+Casos ACI-CP01 a ACI-CP05 aprobados. CP02 y CP05 comparten un ensayo; la comprobación de propiedad también cubre AIS-CP07.
+
+ACI-CP01 PostgreSQL confirmó estado in_progress, versión 2 y un evento pending → in_progress.
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > ACI-CP01 confirma tarea, versión y evento con el actor autenticado 184ms
+ACI-CP02 SQLSTATE P0702 confirmó UPDATE previo al fallo. SQL independiente: misma fila completa y mismos eventos tras ROLLBACK.
+ACI-CP02 SQL antes: {"task":{"id":"e9a0c00f-1581-4328-bf8e-11dcd3751c16","title":"Tarea sintética ACID","status":"pending","version":1,"priority":"medium","owner_uid":"acid-rollback-fixture","created_at":"2026-12-13T14:34:59.340231+00:00","updated_at":"2026-12-13T14:34:59.340231+00:00","description":""},"events":[]}
+ACI-CP02 SQL después: {"task":{"id":"e9a0c00f-1581-4328-bf8e-11dcd3751c16","title":"Tarea sintética ACID","status":"pending","version":1,"priority":"medium","owner_uid":"acid-rollback-fixture","created_at":"2026-12-13T14:34:59.340231+00:00","updated_at":"2026-12-13T14:34:59.340231+00:00","description":""},"events":[]}
+ACI-CP05 confirmó una edición posterior, con los clientes devueltos al pool.
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > ACI-CP02 revierte todo al fallar el INSERT y ACI-CP05 permite confirmar después 61ms
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > ACI-CP03 una edición de título incrementa la versión y un parche idéntico la conserva 32ms
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > ACI-CP04 y AIS-CP07 ocultan recursos ajenos aunque la versión sea obsoleta 38ms

@@ -1,0 +1,19 @@
+Fase 08 · Consistencia de tareas e historial
+Casos CON-CP01 a CON-CP10 aprobados.
+
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > CON-CP01 admite los tres estados actuales sin limitar sus transiciones 53ms
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > CON-CP02 rechaza estado, prioridad, versión y campos de identidad inválidos en HTTP 30ms
+CON-CP03 PostgreSQL devolvió 23514 por estado, prioridad y estado del historial inválidos.
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > CON-CP03 PostgreSQL rechaza estados y prioridades inválidos 37ms
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > CON-CP04 rechaza un evento huérfano con SQLSTATE 23503 16ms
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > CON-CP05 rechaza estados iguales y actores vacíos con SQLSTATE 23514 32ms
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > CON-CP06 rechaza versiones inválidas y nulas con SQLSTATE 23514 y 23502 50ms
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > CON-CP07 rechaza una segunda entrada para la misma tarea y versión con SQLSTATE 23505 25ms
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > CON-CP08 elimina el historial en cascada 26ms
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > CON-CP09 distingue historial vacío propio de ausencia y oculta el historial ajeno 27ms
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > CON-CP10 aplica migraciones en un esquema vacío y las vuelve a ejecutar sin alterar datos 69ms
+
+Actualización de esquema con las tareas sintéticas de la regresión base:
+Migración aislada desde 001 con datos: antes=44:b40115c68ecbd4731f3ebfbe11450f79 después=44:b40115c68ecbd4731f3ebfbe11450f79.
+Todas las tareas migradas tienen versión 1. Historial inicial vacío.
+Migraciones registradas una vez: 001_tasks.sql,002_task_history.sql.

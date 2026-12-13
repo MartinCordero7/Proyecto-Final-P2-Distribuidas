@@ -1,0 +1,11 @@
+Fase 09 · Aislamiento y respuesta HTTP
+Casos AIS-CP01 a AIS-CP07 aprobados. Tres rondas observaron los dos PID en Lock antes de liberar la fila.
+
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > ACI-CP04 y AIS-CP07 ocultan recursos ajenos aunque la versión sea obsoleta 38ms
+AIS-CP03/AIS-CP05 ronda 1: 2 PID observados en Lock; HTTP 200/409; versión 1 → 2; un evento hacia in_progress.
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > AIS-CP01 acepta la versión vigente, AIS-CP02 devuelve 409 y AIS-CP06 permite recuperar y editar 34ms
+AIS-CP03/AIS-CP05 ronda 2: 2 PID observados en Lock; HTTP 200/409; versión 1 → 2; un evento hacia in_progress.
+AIS-CP03/AIS-CP05 ronda 3: 2 PID observados en Lock; HTTP 200/409; versión 1 → 2; un evento hacia in_progress.
+AIS-CP04 READ COMMITTED: INSERT bloqueado tras UPDATE, lector externo aún vio versión 1 e historial vacío.
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > AIS-CP03 y AIS-CP05 coordinan dos PATCH y conservan un solo incremento y evento 126ms
+✓ backend/tests/task-acid.test.ts > PostgreSQL desechable · ACID > AIS-CP04 una conexión lectora solo observa datos confirmados 63ms

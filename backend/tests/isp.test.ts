@@ -17,6 +17,7 @@ const task: Task = {
   priority: 'high',
   createdAt: new Date('2026-01-01T00:00:00Z'),
   updatedAt: new Date('2026-01-01T00:00:00Z'),
+  version: 1,
 };
 const listedUser = { uid: owner, disabled: false, metadata: { creationTime: 'Thu, 01 Jan 2026 00:00:00 GMT' } };
 const taskPath = '/tasks/' + task.id;
@@ -59,7 +60,11 @@ it('ISP-CP01 atiende las consultas personales con solo list y read', async () =>
 });
 
 it('ISP-CP02 crea, actualiza y elimina con solo create, update y remove', async () => {
-  const writer = { create: vi.fn(async () => task), update: vi.fn(async () => task), remove: vi.fn(async () => true) };
+  const writer = {
+    create: vi.fn(async () => task),
+    update: vi.fn(async () => ({ kind: 'ok' as const, task })),
+    remove: vi.fn(async () => true),
+  };
   const router = express.Router();
   registerTaskWrites(router, writer);
   const headers = { 'content-type': 'application/json' };
@@ -71,7 +76,7 @@ it('ISP-CP02 crea, actualiza y elimina con solo create, update y remove', async 
     expect(created.headers.get('location')).toBe('/api' + taskPath);
     expect(await created.json()).toMatchObject({ data: { id: task.id } });
     const updated = await fetch(origin + taskPath, {
-      method: 'PATCH', headers, body: JSON.stringify({ status: 'completed' }),
+      method: 'PATCH', headers, body: JSON.stringify({ status: 'completed', version: 1 }),
     });
     expect(updated.status).toBe(200);
     expect(await updated.json()).toMatchObject({ data: { status: 'completed' } });
@@ -80,7 +85,7 @@ it('ISP-CP02 crea, actualiza y elimina con solo create, update y remove', async 
   expect(writer.create).toHaveBeenCalledWith(owner, {
     title: task.title, description: '', status: 'completed', priority: 'high',
   });
-  expect(writer.update).toHaveBeenCalledWith(owner, task.id, { status: 'completed' });
+  expect(writer.update).toHaveBeenCalledWith(owner, task.id, { status: 'completed', version: 1 });
   expect(writer.remove).toHaveBeenCalledWith(owner, task.id);
 });
 

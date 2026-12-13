@@ -1,0 +1,16 @@
+Despliegue local ACID · securetask-p2-emulator
+Se reconstruyeron solo backend y frontend. PostgreSQL, Firebase y los contenedores originales conservaron identidad y configuración.
+/securetask-p2-emulator-backend-1 sha256:a207d1a5686315a2b70cd2f47495d95ebca5354bc98cae6eeb3ca8ebe7c6e777
+/securetask-p2-emulator-frontend-1 sha256:0df921bcd62dc7ba3f30636fac3aed9c556f30f04904b7e4441d99ce2a093a09
+backend running healthy
+firebase running healthy 127.0.0.1:9199->9199/tcp, 127.0.0.1:4001->4000/tcp
+frontend running healthy 127.0.0.1:18084->8080/tcp
+postgres running healthy 5432/tcp
+GET http://localhost:18084/ → HTTP 200
+GET http://localhost:18084/api/health → HTTP 200 {"data":{"status":"ok"}}
+Tareas conservadas: 3. SHA-256 de la proyección original antes y después: 8f9e0e2c4f98ff629c8128f9945ac0f3d65c1de52d104b1bd461f9f273452591.
+Todas las tareas existentes tienen versión 1. task_history está disponible y sin eventos retrospectivos.
+Migraciones registradas: 001_tasks.sql,002_task_history.sql.
+Respaldo previo protegido con DPAPI del usuario local y excluido de Git. Los datos se compararon sin imprimirlos.
+Firebase Emulator y PostgreSQL verificados como dependencias del backend actualizado.
+Pila temporal retirada tras las pruebas. El respaldo previo sigue cifrado en el espacio local.

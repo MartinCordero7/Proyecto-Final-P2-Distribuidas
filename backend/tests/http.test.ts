@@ -9,9 +9,11 @@ const taskCounts = { pending: 0, in_progress: 0, completed: 0, total: 0 };
 let server: Server | undefined;
 
 function dependencies(overrides: Partial<AppDependencies> = {}): AppDependencies {
+  const tasks = new InMemoryTaskRepository();
   return {
     origin: 'http://localhost:8080',
-    tasks: new InMemoryTaskRepository(),
+    tasks,
+    taskHistory: tasks,
     adminTasks: { listSystem: async () => ({ items: [], hasNext: false }) },
     taskStatus: { countByStatus: async () => taskCounts },
     tokenVerifier: {
@@ -52,7 +54,7 @@ function session(credential: string): HeadersInit {
   return { Authorization: 'Bearer ' + credential };
 }
 
-function taskWrite(method: 'POST' | 'PATCH', credential: string, body: Record<string, string>): RequestInit {
+function taskWrite(method: 'POST' | 'PATCH', credential: string, body: Record<string, string | number>): RequestInit {
   const headers = new Headers(session(credential));
   headers.set('Content-Type', 'application/json');
   return { method, headers, body: JSON.stringify(body) };
@@ -137,7 +139,7 @@ it('DIP-CP07 conserva el CRUD personal con el repositorio en memoria', async () 
   const listed = await request('/api/tasks', { headers });
   expect(listed.status).toBe(200);
   expect(await listed.json()).toMatchObject({ data: [{ title: 'Revisar DIP' }] });
-  const updated = await request(path, taskWrite('PATCH', credential, { status: 'completed' }));
+  const updated = await request(path, taskWrite('PATCH', credential, { status: 'completed', version: 1 }));
   expect(updated.status).toBe(200);
   expect((await request(path, { headers })).status).toBe(200);
   expect(await updated.json()).toMatchObject({
@@ -153,7 +155,7 @@ it('DIP-CP08 oculta tareas ajenas y protege sus datos frente a edición y borrad
   const path = createdTaskPath(created);
   const headers = session('fixture-other');
   expect((await request(path, { headers })).status).toBe(404);
-  expect((await request(path, taskWrite('PATCH', 'fixture-other', { title: 'Otro título' }))).status).toBe(404);
+  expect((await request(path, taskWrite('PATCH', 'fixture-other', { title: 'Otro título', version: 1 }))).status).toBe(404);
   expect((await request(path, { headers, method: 'DELETE' })).status).toBe(404);
   const owned = await request(path, { headers: session('fixture-owner') });
   expect(await owned.json()).toMatchObject({ data: { title: 'Tarea privada' } });

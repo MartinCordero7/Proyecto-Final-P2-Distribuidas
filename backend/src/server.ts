@@ -29,6 +29,7 @@ async function start() {
   const tasks = new TaskRepository(db);
   const app = createApp({
     tasks,
+    taskHistory: tasks,
     adminTasks: tasks,
     taskStatus: tasks,
     tokenVerifier: auth,

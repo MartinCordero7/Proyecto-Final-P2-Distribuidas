@@ -6,11 +6,12 @@ import { adminStats, listAdminTasks, listAdminUsers } from './admin-handlers.js'
 import type { AdminAccountReader, TokenVerifier, UserLister } from './auth-contract.js';
 import { authenticate, requireAdmin } from './auth.js';
 import { handleError, HttpError, missing } from './errors.js';
-import type { AdminTaskReader, PersonalTaskRepository, TaskStatusReader } from './task-repository-contract.js';
+import type { AdminTaskReader, PersonalTaskRepository, TaskHistoryReader, TaskStatusReader } from './task-repository-contract.js';
 import { tasksRouter } from './tasks.js';
 
 export type AppDependencies = {
   tasks: PersonalTaskRepository;
+  taskHistory: TaskHistoryReader;
   adminTasks: AdminTaskReader;
   taskStatus: TaskStatusReader;
   tokenVerifier: TokenVerifier;
@@ -26,7 +27,7 @@ const pageSize = 25;
 // SOLID - DIP: Express usa contratos de tareas, identidad y salud.
 // server.ts aporta las implementaciones concretas de PostgreSQL y Firebase.
 export function createApp({
-  tasks, adminTasks, taskStatus, tokenVerifier, adminAccounts, userLister, checkHealth, origin, behindProxy = false,
+  tasks, taskHistory, adminTasks, taskStatus, tokenVerifier, adminAccounts, userLister, checkHealth, origin, behindProxy = false,
 }: AppDependencies) {
   const app = express();
   const api = Router();
@@ -55,7 +56,7 @@ export function createApp({
   api.use(authenticate(tokenVerifier));
   api.use(express.json({ limit: '16kb' }));
   api.get('/auth/me', (_req, res) => res.json({ data: res.locals.identity }));
-  api.use('/tasks', tasksRouter(tasks));
+  api.use('/tasks', tasksRouter(tasks, taskHistory));
 
   const admin = Router();
   admin.use(requireAdmin(adminAccounts));
