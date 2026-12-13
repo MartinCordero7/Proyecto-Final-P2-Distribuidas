@@ -20,9 +20,11 @@
 
 Las operaciones de escritura sobre una tarea son sentencias SQL individuales. La migración y su registro usan una transacción y un bloqueo consultivo de PostgreSQL para evitar que dos instancias la apliquen simultáneamente.
 
-Desde la Fase 02, `tasksRouter` recibe la solicitud y el UID autenticado, `task-input.ts` valida las entradas y `TaskRepository` ejecuta las consultas. La composición y los listados administrativos permanecen en `app.ts` dentro del mismo proceso Express. [Router](../backend/src/tasks.ts#L8) · [Esquemas](../backend/src/task-input.ts#L13) · [Repositorio](../backend/src/task-repository.ts#L21)
+Desde la Fase 02, `tasksRouter` recibe la solicitud y el UID autenticado, `task-input.ts` valida las entradas y `TaskRepository` ejecuta las consultas. La composición y los listados administrativos permanecen en `app.ts` dentro del mismo proceso Express. [Router](../backend/src/tasks.ts#L8) · [Esquemas](../backend/src/task-input.ts#L13) · [Repositorio](../backend/src/task-repository.ts#L13)
 
-Desde la Fase 03, el listado administrativo valida los filtros mediante el registro de estrategias y el repositorio compone condiciones parametrizadas. Con criterios activos, una sola sentencia calcula el total y la página de la misma selección filtrada. [Compositor](../backend/src/task-filters.ts#L17) · [Listado administrativo](../backend/src/task-repository.ts#L63)
+Desde la Fase 03, el listado administrativo valida los filtros mediante el registro de estrategias y el repositorio compone condiciones parametrizadas. Con criterios activos, una sola sentencia calcula el total y la página de la misma selección filtrada. [Compositor](../backend/src/task-filters.ts#L17) · [Listado administrativo](../backend/src/task-repository.ts#L55)
+
+Desde la Fase 04, `tasksRouter` recibe el contrato de operaciones personales. `createApp` sigue construyendo el repositorio PostgreSQL para alinear el CRUD con el listado y las estadísticas de administración en el mismo almacén. Las pruebas montan el mismo router con ese repositorio o con el adaptador en memoria. [Contrato](../backend/src/task-repository-contract.ts#L21) · [Composición](../backend/src/app.ts#L30) · [Prueba de sustitución](../backend/tests/task-repository-contract.test.ts#L130)
 
 ## Redes y modos
 

@@ -1,6 +1,6 @@
 # Principios SOLID en SecureTask 2.0
 
-La [auditoría de la Fase 01](auditoria-tecnica.md) fijó el diagnóstico inicial. La Fase 02 demostró responsabilidad única en tareas. La Fase 03, basada en `4347e3f52c3120ee00a6c2d6fa3ec9a1702e0d69`, comprobó abierto/cerrado en el listado administrativo. LSP, ISP y DIP conservan su evaluación anterior.
+La [auditoría de la Fase 01](auditoria-tecnica.md) fijó el diagnóstico inicial. La Fase 02 demostró responsabilidad única en tareas y la Fase 03 comprobó abierto/cerrado en el listado administrativo. La Fase 04, basada en `f874bf20d1fcae0c6ac087703c3457b1721748a0`, demuestra sustitución en las operaciones personales. ISP y DIP conservan su evaluación anterior.
 
 ## S · Responsabilidad única — Cumplido en el módulo de tareas
 
@@ -66,26 +66,35 @@ Los valores válidos provienen de los mismos enums de creación y edición. Se a
 
 Las [capturas y pruebas](pruebas.md#fase-03--filtros-administrativos-extensibles) muestran el recorrido ejecutado.
 
-## L · Sustitución de Liskov — No demostrado
+## L · Sustitución de Liskov — Cumplido para las operaciones personales
 
-`verifyIdToken`, `getUser`, `listUsers` y `db.query` son contratos estructurales del proveedor. El doble HTTP rechaza todos los tokens y entrega resultados mínimos de DB. Prueba los caminos seleccionados de Express, con un cast a la firma de `Pool`, y carece de una segunda implementación del contrato de tareas con comportamiento equivalente. `tasksRouter` recibe `TaskRepository`, cuya propiedad privada refuerza el acoplamiento nominal. Firebase real y emulado conservan una forma de SDK común, con garantías distintas de firma. [Dependencias, líneas 14–15](../backend/src/app.ts#L14) · [Dobles, líneas 8–17](../backend/tests/http.test.ts#L8) · [Repositorio, líneas 19–20](../backend/src/task-repository.ts#L19) · [Router, líneas 8–11](../backend/src/tasks.ts#L8) · [Inicialización por modo, líneas 23–36](../backend/src/firebase.ts#L23) · [Diferencia de firma en Auth Emulator](https://firebase.google.com/docs/emulator-suite/connect_auth)
+**Hallazgo SOLID-003.** El router exigía `TaskRepository`, incluida su dependencia privada de PostgreSQL y operaciones administrativas que el consumidor no usa. El doble anterior de `Pool` permitía comprobar algunas respuestas HTTP, pero faltaba una implementación alternativa que reprodujera el comportamiento de tareas. La compilación de caracterización rechazó el contrato personal al pasarlo al router antes de ajustar su firma. [Diagnóstico inicial](auditoria-tecnica.md#solid)
 
-- **Mejora.** Especificar el contrato del repositorio de tareas. La identidad y un ID válidos son precondiciones en el límite definido. El contrato preserva propiedad, orden, ausencia como `undefined`, borrado booleano, parche parcial, tipos de fecha y propagación de fallos. En Fase 04, ejecutar la misma suite contra PostgreSQL y un doble en memoria con implementación de ese comportamiento. Evitar un segundo adaptador de producción sin necesidad.
-- **Pruebas.** Crear, listar, leer, actualizar y borrar con el mismo conjunto de aserciones. Incluir orden, ausencia, acceso ajeno, defaults en la capa responsable, errores y paginación si forma parte del contrato.
-- **Defensa.** Cambiar la implementación inyectada en la prueba de contrato y obtener los mismos resultados observables. Mostrar qué fallo señala el contrato si una implementación entrega una tarea ajena.
+### Implementación de la Fase 04
 
-### Propuesta para la Fase 04
+`PersonalTaskRepository` define las cinco operaciones que usa `tasksRouter`. PostgreSQL implementa el contrato con las consultas existentes y se sigue construyendo en `createApp`. `InMemoryTaskRepository` usa un `Map`, ordena sus filas y devuelve copias independientes mediante `structuredClone`. El router recibe el contrato en su firma e invoca los mismos handlers con ambas implementaciones. Los comentarios `SOLID - LSP` en el contrato y los dos adaptadores identifican estas invariantes. [Contrato](../backend/src/task-repository-contract.ts#L15) · [PostgreSQL](../backend/src/task-repository.ts#L9) · [Memoria](../backend/tests/support/in-memory-task-repository.ts#L5) · [Router](../backend/src/tasks.ts#L8) · [Composición habitual](../backend/src/app.ts#L30)
 
-Empezar por las operaciones personales `list`, `create`, `read`, `update` y `remove` del repositorio PostgreSQL. Extraer únicamente el contrato que necesita ese consumidor y construir un doble en memoria para pruebas. La interfaz expresa firmas. Una suite compartida demostrará la equivalencia de comportamiento entre PostgreSQL real y el doble. [Implementación actual](../backend/src/task-repository.ts#L24) · [Router personal](../backend/src/tasks.ts#L8)
-
-| Comportamiento | Prueba común prevista |
+| Operación | Comportamiento compartido |
 | --- | --- |
-| Crear y listar | Con datos previamente validados, crear un registro con ID y fechas y listar únicamente los del UID autorizado, por orden descendente de fecha e ID para empates. |
-| Consultar y editar | Otra cuenta y un ID inexistente devuelven `undefined`. La edición parcial propia conserva campos omitidos e identidad de la tarea. |
-| Eliminar | El borrado propio exitoso devuelve `true`. El ajeno, inexistente o repetido devuelve `false`. Después de borrar, lectura y listado dejan de devolver la tarea. |
-| Sustituir el componente | Ejecutar la misma suite contra ambos adaptadores con datos aislados. Un caso HTTP comprueba que `undefined` y `false` se traducen al mismo 404 para ambos. |
+| `create` | Recibe el UID autenticado y los datos completos que devuelve Zod. Genera un UUID v4 y fechas válidas de creación y actualización. El propietario sale del parámetro autenticado. |
+| `list` | Devuelve solo las tareas del UID, en orden descendente de creación y de UUID si empata el instante de almacenamiento. Una cuenta sin tareas recibe `[]`. |
+| `read` | Acepta un UUID válido, con sus dígitos hexadecimales en mayúscula o minúscula. Devuelve la tarea propia o `undefined` cuando está ausente o pertenece a otro UID. |
+| `update` | Aplica solo los campos validados presentes a la tarea propia. Conserva los omitidos, el ID, el propietario y la fecha de creación. Devuelve la tarea actualizada o `undefined` ante ausencia o propiedad ajena. |
+| `remove` | Devuelve `true` cuando elimina una tarea propia. Una tarea ajena, inexistente o ya eliminada produce `false`. |
 
-Mantener validación y defaults en los esquemas externos al repositorio. Si el contrato incorpora después el listado administrativo, verificar además orden, tamaño de página, `hasNext` y la presencia de `total` para filtros. La autorización ADMIN permanece en su guard HTTP.
+La validación Zod ocurre antes del repositorio. Las fechas son `Date` y las diferencias de precisión de reloj entre almacenes quedan fuera de la equivalencia literal. El desempate se verifica con registros que tienen el mismo instante exacto. Una ausencia de dominio usa los valores indicados. Los fallos operativos se propagan. El consumidor traduce `undefined` y `false` a HTTP 404 sin distinguir el origen de almacenamiento. [Contrato y precondiciones](../backend/src/task-repository-contract.ts#L15) · [SQL parametrizado](../backend/src/task-repository.ts#L16) · [Respuestas HTTP](../backend/src/tasks.ts#L17)
+
+`testRepositoryContract` recibe una fábrica y ejecuta los mismos 14 casos de repositorio y un escenario HTTP para cada implementación. Las pruebas de persistencia solo inspeccionan tareas, booleanos y ausencias. La prueba HTTP monta el router y el middleware de errores reales con una identidad sintética controlada, y verifica creación, edición parcial, consulta, 404 frente a otra cuenta o un UUID ausente y borrado. La regresión Playwright comprueba autenticación y roles con Firebase Emulator aparte. [Suite compartida](../backend/tests/task-repository-contract.test.ts#L19) · [Sustitución HTTP](../backend/tests/task-repository-contract.test.ts#L130) · [Resultados por implementación](screenshots/fase-04/contrato-y-consumidor.txt)
+
+**Resultado.** PostgreSQL real **14/14** y memoria **14/14** en persistencia. El mismo caso de router aprobó con ambos. Vitest completo **42/42**, Playwright **15/15** y CP15 aprobada. La alternativa en memoria pertenece al código de pruebas. Durabilidad, concurrencia, transacciones, listado administrativo, filtros y estadísticas quedan fuera del contrato personal. PostgreSQL conserva esas capacidades en la aplicación habitual.
+
+### Demostración LSP de un minuto
+
+1. **0–15 s.** Muestra `PersonalTaskRepository`, sus dos implementaciones y la firma de `tasksRouter`.
+2. **15–35 s.** Con PostgreSQL temporal ya iniciado, ejecuta `npm.cmd test -- backend/tests/task-repository-contract.test.ts --reporter=verbose`. Señala que ambos adaptadores recorren la misma función de pruebas.
+3. **35–60 s.** Identifica LSP-CP04 a LSP-CP06 y LSP-HTTP01 en ambos informes. Explica que otra cuenta obtiene ausencia o rechazo de persistencia y el mismo 404 en HTTP, mientras la tarea propia conserva sus datos.
+
+La [preparación exacta de PostgreSQL y el comando](pruebas.md#reproducir-la-suite-con-ambos-adaptadores) dejan la base lista antes del minuto de defensa.
 
 ## I · Segregación de interfaces — Parcialmente cumplido
 
@@ -94,6 +103,14 @@ Mantener validación y defaults en los esquemas externos al repositorio. Si el c
 - **Mejora.** Definir contratos acotados para verificación, consulta/listado de identidad y CRUD personal frente a consultas administrativas, donde exista un consumidor que los justifique. Las operaciones de rol quedan en su CLI.
 - **Pruebas.** Compilar handlers y dobles que exponen únicamente las operaciones usadas, y repetir los escenarios USER y ADMIN sin cambiar su semántica.
 - **Defensa.** Ejecutar un caso personal con un doble que suministra solo las operaciones personales y mostrar que las consultas administrativas usan su contrato propio.
+
+### Propuesta para la Fase 05
+
+Partir de los consumidores existentes. Si las rutas de consulta y los handlers de escritura necesitan dobles distintos, separar dentro de `PersonalTaskRepository` las capacidades de lectura (`list`, `read`) y escritura (`create`, `update`, `remove`). La fábrica `tasksRouter` puede recibir la composición de ambas capacidades mientras monte todas las rutas. PostgreSQL conservaría una única implementación. [Contrato personal](../backend/src/task-repository-contract.ts#L21) · [Rutas](../backend/src/tasks.ts#L8)
+
+Las consultas ADMIN tienen otra finalidad. El listado usa `listSystem` y el resumen usa `countByStatus`. Definir el contrato de lectura que cada consumidor utilice cuando se separe esa composición. `countUsers` solo necesita `listUsers`, aunque recibe un tipo de Auth con más métodos. Reducir esa dependencia es un segundo caso comprobable. [Consumidores administrativos](../backend/src/app.ts#L19) · [Listado y resumen](../backend/src/app.ts#L84)
+
+Probar los consumidores con dobles que expongan solo las operaciones requeridas. Repetir CP11 a CP14 y los filtros de OCP. Mantener las consultas, los guards y la suite LSP compartida evita duplicar lógica durante la segregación.
 
 ## D · Inversión de dependencias — Parcialmente cumplido
 

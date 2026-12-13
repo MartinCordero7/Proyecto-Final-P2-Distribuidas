@@ -1,5 +1,61 @@
 # Pruebas y evidencias de SecureTask 2.0
 
+## Fase 04 · Sustitución del repositorio de tareas
+
+Se usó `securetask-p2-fase04-validation`, con web en 18085, Auth en 9299, consola en 4002 y PostgreSQL en `127.0.0.1:15434`. `securetask_lsp_test` tuvo volúmenes y redes temporales propios. El script de integración exige activar `SECURETASK_LSP_POSTGRES=1`, usar esa base y conectarse por loopback. Sin esa variable, Vitest ejecuta los casos en memoria y marca los 15 casos PostgreSQL como omitidos.
+
+| Ejecución | Resultado |
+| --- | --- |
+| Regresión previa al cambio | Vitest 12/12 y Playwright 15/15 en el commit base. |
+| Compilación final | TypeScript backend y frontend, compilación estricta de la suite LSP y Vite aprobados. |
+| Contrato personal | LSP-CP01 a LSP-CP14 aprobaron con PostgreSQL real y memoria. |
+| Sustitución funcional | LSP-HTTP01 aprobó en ambos adaptadores con el mismo router y middleware de errores. La identidad se controla en la prueba. |
+| Regresión completa | Vitest 42/42 en cinco archivos y Playwright 15/15. CP11, roles, filtros y paginación de la Fase 03 incluidos. |
+| Persistencia | CP15 aprobada tras el reinicio externo de la pila temporal. Salud HTTP 200 en la pila temporal y la habitual. |
+
+[Suite compartida](../backend/tests/task-repository-contract.test.ts#L19) · [Informe de Vitest](screenshots/fase-04/contrato-y-consumidor.txt) · [Estructura y regresión](screenshots/fase-04/regresion.txt) · [Despliegue](screenshots/fase-04/despliegue.txt)
+
+### Reproducir la suite con ambos adaptadores
+
+Desde la raíz, con npm y Docker disponibles, usa una sesión de PowerShell dedicada. Los siguientes comandos requieren libre `127.0.0.1:15434` y disponible el nombre `securetask-p2-lsp-demo`. Crean una base desechable con PostgreSQL 17.12 y el mismo esquema de la aplicación. El escenario HTTP del contrato usa una identidad controlada, por lo que este ensayo no necesita levantar Firebase.
+
+```powershell
+$name = 'securetask-p2-lsp-demo'
+$env:POSTGRES_DB = 'securetask_lsp_test'
+$env:POSTGRES_PASSWORD = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+if ($LASTEXITCODE -ne 0 -or -not $env:POSTGRES_PASSWORD) { throw 'No se pudo generar la contraseña temporal' }
+$started = $false
+try {
+    docker run --rm -d --name $name -p 127.0.0.1:15434:5432 -e POSTGRES_DB -e POSTGRES_PASSWORD postgres:17.12-bookworm
+    if ($LASTEXITCODE -ne 0) { throw 'No arrancó PostgreSQL de demostración' }
+    $started = $true
+    $ready = $false
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        docker exec $name pg_isready -h 127.0.0.1 -U postgres -d securetask_lsp_test -q
+        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+        Start-Sleep -Seconds 1
+    }
+    if (-not $ready) { throw 'PostgreSQL no está disponible' }
+    Get-Content -Raw -Encoding utf8 backend/migrations/001_tasks.sql |
+        docker exec -i $name psql -v ON_ERROR_STOP=1 -U postgres -d securetask_lsp_test
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo aplicar el esquema' }
+
+    $env:SECURETASK_LSP_POSTGRES = '1'
+    $env:PGHOST = '127.0.0.1'
+    $env:PGPORT = '15434'
+    $env:PGDATABASE = 'securetask_lsp_test'
+    $env:PGUSER = 'postgres'
+    $env:PGPASSWORD = $env:POSTGRES_PASSWORD
+    npm.cmd test -- backend/tests/task-repository-contract.test.ts --reporter=verbose
+    if ($LASTEXITCODE -ne 0) { throw 'La suite compartida detectó una regresión' }
+} finally {
+    if ($started) { docker stop $name }
+    Remove-Item Env:POSTGRES_PASSWORD,Env:POSTGRES_DB,Env:SECURETASK_LSP_POSTGRES,Env:PGHOST,Env:PGPORT,Env:PGDATABASE,Env:PGUSER,Env:PGPASSWORD -ErrorAction SilentlyContinue
+}
+```
+
+El resultado esperado es **30/30**. Los casos LSP-CP04, CP05 y CP06 verifican ausencia o rechazo frente a otro propietario y conservación de los datos. LSP-HTTP01 verifica la traducción a 404 con ambos adaptadores. [Demostración de un minuto](solid.md#demostración-lsp-de-un-minuto)
+
 ## Fase 03 · Filtros administrativos extensibles
 
 Las pruebas con datos se ejecutaron en `securetask-p2-fase03-validation`, con puertos 18085, 9299 y 4002 y volúmenes de PostgreSQL y Auth propios. Chromium usó cuentas y tareas sintéticas. El entorno habitual solo se actualizó después de las pruebas.

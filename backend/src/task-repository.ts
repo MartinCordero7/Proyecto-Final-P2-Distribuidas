@@ -1,24 +1,16 @@
-import type { Pool, QueryResultRow } from 'pg';
+import type { Pool } from 'pg';
 import { taskFilterStrategies } from './task-filter-strategies.js';
 import { composeTaskFilters, type TaskFilterValues } from './task-filters.js';
 import type { CreateTaskInput, UpdateTaskInput } from './task-input.js';
-
-interface Task extends QueryResultRow {
-  id: string;
-  ownerUid: string;
-  title: string;
-  description: string;
-  status: CreateTaskInput['status'];
-  priority: CreateTaskInput['priority'];
-  createdAt: Date;
-  updatedAt: Date;
-}
+import type { PersonalTaskRepository, Task } from './task-repository-contract.js';
 
 const taskColumns = 'id, owner_uid AS "ownerUid", title, description, status, priority, created_at AS "createdAt", updated_at AS "updatedAt"';
 
 // SOLID - SRP: Concentra las consultas y el mapeo de filas. Los cambios
 // de persistencia se resuelven fuera de las rutas y respuestas HTTP.
-export class TaskRepository {
+// SOLID - LSP: El CRUD personal conserva los resultados del contrato que usa
+// tasksRouter. La misma suite comprueba este adaptador y el de memoria.
+export class TaskRepository implements PersonalTaskRepository {
   constructor(private readonly db: Pick<Pool, 'query'>) {}
 
   async list(ownerUid: string) {
@@ -37,14 +29,14 @@ export class TaskRepository {
     return result.rows[0];
   }
 
-  async read(ownerUid: string, id: string) {
+  async read(ownerUid: string, id: string): Promise<Task | undefined> {
     const result = await this.db.query<Task>(
       `SELECT ${taskColumns} FROM tasks WHERE owner_uid = $1 AND id = $2`, [ownerUid, id],
     );
     return result.rows[0];
   }
 
-  async update(ownerUid: string, id: string, task: UpdateTaskInput) {
+  async update(ownerUid: string, id: string, task: UpdateTaskInput): Promise<Task | undefined> {
     const result = await this.db.query<Task>(
       `UPDATE tasks
        SET title = COALESCE($3, title), description = COALESCE($4, description),

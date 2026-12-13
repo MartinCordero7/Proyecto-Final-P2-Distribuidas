@@ -1,0 +1,14 @@
+Fase 04 | securetask-p2-emulator
+Solo se reconstruyo y actualizo el backend.
+
+backend healthy
+firebase healthy
+frontend healthy
+postgres healthy
+
+Frontend, PostgreSQL y Firebase: mismos contenedores, imagenes, inicio y montajes.
+Comparacion durante el despliegue: recuento y huella de las tareas iguales antes y despues.
+Proyecto original: mismos identificadores y estados.
+
+PostgreSQL habitual verificado en lectura. Adaptador de memoria ausente de la imagen.
+18084: interfaz 200, /api/health 200 status=ok, /api/tasks sin autenticacion 401.

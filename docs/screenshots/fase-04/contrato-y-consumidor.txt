@@ -1,0 +1,37 @@
+Fase 04 | Resultados reales de Vitest
+Base: f874bf20d1fcae0c6ac087703c3457b1721748a0
+PostgreSQL real: base desechable securetask_lsp_test.
+Se conservaron las lineas del informe que corresponden al contrato y al router.
+
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP01 crea una tarea con los datos validados y el propietario 11ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP02 recupera la tarea propia por su UUID 2ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP03 lista solamente las tareas del propietario 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP04 devuelve ausencia al consultar una tarea ajena 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP05 rechaza una edición ajena y conserva la tarea 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP06 rechaza un borrado ajeno y conserva la tarea 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP07 aplica el parche propio y conserva los campos omitidos 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP08 devuelve ausencia para un UUID inexistente 0ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP09 devuelve ausencia al editar un UUID inexistente 0ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP10 elimina una tarea propia existente 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP11 distingue el borrado exitoso de los intentos posteriores 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP12 devuelve una lista vacía para el propietario sin tareas 0ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP13 ordena por fecha descendente y desempata por UUID descendente 15ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > contrato de persistencia > LSP-CP14 devuelve copias que no modifican el almacenamiento por referencia 1ms
+✓ backend/tests/task-repository-contract.test.ts > En memoria > LSP-HTTP01 conserva el CRUD propio y los 404 ajenos o inexistentes en el mismo router 180ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP01 crea una tarea con los datos validados y el propietario 7ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP02 recupera la tarea propia por su UUID 10ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP03 lista solamente las tareas del propietario 12ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP04 devuelve ausencia al consultar una tarea ajena 6ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP05 rechaza una edición ajena y conserva la tarea 9ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP06 rechaza un borrado ajeno y conserva la tarea 8ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP07 aplica el parche propio y conserva los campos omitidos 10ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP08 devuelve ausencia para un UUID inexistente 3ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP09 devuelve ausencia al editar un UUID inexistente 5ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP10 elimina una tarea propia existente 13ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP11 distingue el borrado exitoso de los intentos posteriores 12ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP12 devuelve una lista vacía para el propietario sin tareas 9ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP13 ordena por fecha descendente y desempata por UUID descendente 14ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > contrato de persistencia > LSP-CP14 devuelve copias que no modifican el almacenamiento por referencia 12ms
+✓ backend/tests/task-repository-contract.test.ts > PostgreSQL real > LSP-HTTP01 conserva el CRUD propio y los 404 ajenos o inexistentes en el mismo router 70ms
+Test Files  5 passed (5)
+Tests  42 passed (42)

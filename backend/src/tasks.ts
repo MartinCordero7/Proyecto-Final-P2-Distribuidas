@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { missing } from './errors.js';
 import { createTask, taskId, updateTask } from './task-input.js';
-import type { TaskRepository } from './task-repository.js';
+import type { PersonalTaskRepository } from './task-repository-contract.js';
 
 // SOLID - SRP: Define el contrato HTTP de tareas. Delega la validación y
 // la persistencia para que sus reglas puedan cambiar en sus propios módulos.
-export function tasksRouter(tasks: TaskRepository) {
+export function tasksRouter(tasks: PersonalTaskRepository) {
   const router = Router();
   router.get('/', async (_req, res) => {
     res.json({ data: await tasks.list(res.locals.identity.uid) });

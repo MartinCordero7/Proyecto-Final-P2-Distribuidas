@@ -1,0 +1,31 @@
+Fase 04 | Estructura y regresión
+Base: f874bf20d1fcae0c6ac087703c3457b1721748a0
+Pila temporal: securetask-p2-fase04-validation.
+Web 18085, Auth 9299, interfaz de Auth 4002 y PostgreSQL en loopback 15434.
+
+Estructura verificada
+backend/src/task-repository-contract.ts              Tipo Task y contrato personal
+backend/src/task-repository.ts                       Implementación PostgreSQL
+backend/src/tasks.ts                                 Router HTTP que recibe el contrato
+backend/tests/support/in-memory-task-repository.ts   Implementación alternativa de pruebas
+backend/tests/task-repository-contract.test.ts       Suite compartida y escenario HTTP
+
+Referencia: antes de cambiar la firma del router, TypeScript reportó TS2345 al
+recibir PersonalTaskRepository en lugar de la clase concreta TaskRepository.
+Después del ajuste mínimo, la prueba compiló con ambos adaptadores. La comparación
+contra el commit base confirmó que el SQL, los handlers, la composición, los
+esquemas, la autenticación y el registro y compositor de filtros son idénticos.
+
+Resultados observados
+Antes del cambio: Vitest 12/12 y Playwright 15/15.
+Después: TypeScript backend, TypeScript frontend, verificación estricta de la suite y Vite aprobados.
+Vitest completo con PostgreSQL habilitado: 42/42 en 5 archivos.
+Comando focalizado de la demostración: 30/30.
+Playwright: 15/15. CP11 verificó 404 en lectura, edición y borrado ajenos.
+También se comprobaron roles, autenticación, parches y filtros administrativos.
+CP15 aprobada en la pila desechable: identidad y tarea conservadas tras reiniciar.
+Salud temporal: HTTP 200, status=ok.
+
+LSP-CP04–CP06 verificaron el rechazo de operaciones de un propietario distinto.
+LSP-HTTP01 verificó que ambos adaptadores dan 404 ante acceso ajeno o ausencia y
+mantienen los datos propios. El informe de Vitest contiene el resultado de cada caso.
