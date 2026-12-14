@@ -1,5 +1,7 @@
 # Guía rápida de defensa · PowerShell
 
+La secuencia final con el orden de pantallas y comandos está en la [guía operativa](guia-exposicion-final.md).
+
 [Preparación de la pila desechable](pruebas.md#preparar-la-pila-acid) y [credencial local de Grafana](pruebas.md#fases-12-a-15--observabilidad).
 
 ```powershell

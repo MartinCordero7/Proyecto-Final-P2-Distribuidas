@@ -20,7 +20,7 @@ La copia de `4bd60dc` se creó con `git archive`, sin archivos locales ni binari
 | --- | --- |
 | Referencia `3680f32` | Vitest 97/97 y Playwright 18/18. |
 | Regresión con roles separados | Vitest 115/115 con PostgreSQL y Playwright 19/19 con y sin observabilidad. Compilación y tipos estrictos aprobados. |
-| Autenticación | AUTH-CP01–17 comprobados mediante el emulador y dobles según el caso. La sesión anterior y la sesión nueva sin ADMIN devolvieron 403 tras retirar el rol. La verificación con Firebase real queda pendiente. |
+| Autenticación | AUTH-CP01–17 comprobados mediante el emulador y dobles según el caso. La sesión anterior y la sesión nueva sin ADMIN devolvieron 403 tras retirar el rol. En esas fases quedó pendiente la verificación con Firebase real. La [Fase 21](validacion-firebase-real.md) consolidó su validación manual posterior. |
 | Mínimo privilegio | Dieciséis comprobaciones PostgreSQL. CRUD e historial permitidos, cambios administrativos y modificaciones directas del historial rechazados. |
 | Instalación y adopción | Dos migraciones aplicadas desde una base vacía; se preservaron los datos de la base previa y su registro de migraciones. |
 | Persistencia, excepciones y observabilidad | CP15, DUR-CP01–05, recuperación de PostgreSQL y Auth Emulator, y comprobaciones de Loki, Prometheus, Tempo y Grafana aprobadas. |
@@ -256,6 +256,8 @@ El resultado anterior pertenece a la práctica original. En SecureTask 2.0, [CP1
 E11 muestra las cuentas del emulador en `http://localhost:4000/auth`. E12 corresponde al proyecto Compose `securetask-demo`. E17 muestra los tres servicios de `securetask-real`. Los proyectos Compose usan redes y volúmenes independientes.
 
 ## Verificación manual de Firebase real
+
+SecureTask 2.0 se validó con Firebase real el 13 de diciembre de 2026. La [Fase 21](validacion-firebase-real.md) recoge los resultados informados por el propietario, separados de Vitest, Playwright y CP15. Los escenarios de este apartado corresponden al proyecto original.
 
 El estudiante realizó estas comprobaciones el **12 de diciembre de 2026** en el proyecto Firebase `task-692b5`, con SecureTask en `http://localhost:18083`.
 

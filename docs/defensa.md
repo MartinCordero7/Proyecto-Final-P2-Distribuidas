@@ -82,7 +82,7 @@ sum(increase(securetask_version_conflicts_total[5m]))
 
 ## Autenticación y Docker
 
-Abre el panel de USER y la sesión ADMIN preparada. Muestra una ruta protegida y el 401 de una petición sin token. La retirada de ADMIN y el rechazo de acceso ajeno están verificados en [la Fase 16](screenshots/fase-16/autenticacion.txt). En Docker muestra cuatro servicios principales, los trabajos `db-bootstrap` y `db-migrate` terminados en 0 y los volúmenes del proyecto de laboratorio. Ejecuta `PRIV-CP04` para obtener `42501` con la cuenta de aplicación. Todo el recorrido de autenticación usa el emulador y datos sintéticos. Firebase real conserva un resultado pendiente.
+Abre el panel de USER y la sesión ADMIN preparada. Muestra una ruta protegida y el 401 de una petición sin token. La retirada de ADMIN y el rechazo de acceso ajeno están verificados en [la Fase 16](screenshots/fase-16/autenticacion.txt). En Docker muestra cuatro servicios principales, los trabajos `db-bootstrap` y `db-migrate` terminados en 0 y los volúmenes del proyecto de laboratorio. Ejecuta `PRIV-CP04` para obtener `42501` con la cuenta de aplicación. Todo el recorrido de autenticación usa el emulador y datos sintéticos. La validación manual de Firebase real se presenta mediante el [registro de la Fase 21](validacion-firebase-real.md).
 
 ## Riesgos y respaldo
 
@@ -92,7 +92,7 @@ Abre el panel de USER y la sesión ADMIN preparada. Muestra una ruta protegida y
 | Demora de OTLP o de Prometheus | Conserva abierto un log y su traza ya consultados. Usa una ventana temporal acorde al estado de la pila. |
 | 429 tras muchas solicitudes | Evita ejecutar el recorrido completo de Playwright justo antes de la exposición. Respeta la ventana de un minuto del limitador. |
 | Recuperación de dependencias o reinicio | Muestra el resultado registrado y los comandos reproducibles. Ejecuta reinicios solo sobre la pila desechable. |
-| Falta de conectividad o autorización para Firebase real | Usa el emulador y explica el alcance real pendiente. |
+| Falta de conectividad o autorización para Firebase real | Continúa con el emulador y muestra el registro documental de la validación real. |
 | Sesiones USER y ADMIN mezcladas | Mantén contextos de navegador independientes y confirma el rol visible antes de empezar. |
 
 [Tiempos y resultados del ensayo técnico](screenshots/fase-18/ensayo.txt) · [Evidencias por requisito](evidencias.md) · [Guía rápida](guia-rapida-defensa.md)
@@ -126,4 +126,4 @@ Abre el panel de USER y la sesión ADMIN preparada. Muestra una ruta protegida y
 | ¿Por qué Express no utiliza el superusuario? | La cuenta de bootstrap puede gestionar la instancia. Express recibe solo los permisos requeridos por su contrato. |
 | ¿Qué permisos tiene `securetask_app`? | Conexión y uso de esquema, CRUD en `tasks` y lectura e inserción en `task_history`. |
 | ¿Cómo se protegen las credenciales? | Archivos locales excluidos, montaje privado de solo lectura en Firebase real, identidades SQL separadas y redacción de telemetría. |
-| ¿Cuáles son los límites? | Firebase real pendiente, durabilidad verificada en el mismo volumen, autorización por propietario en la API y telemetría local sin certificación de carga. |
+| ¿Cuáles son los límites? | Audiencia aislada entre proyectos fuera del alcance de Firebase real, durabilidad verificada en el mismo volumen, autorización por propietario en la API y telemetría local sin certificación de carga. |

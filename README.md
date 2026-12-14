@@ -100,10 +100,10 @@ Para iniciar de nuevo con el mismo perfil usa `docker @obs stop` seguido de `doc
 
 ### Firebase real
 
-La revisión local confirmó que es posible referenciar el archivo privado existente y que hay configuración web disponible. La verificación funcional del proveedor real sigue pendiente. Prepara `.env.real` con los valores públicos autorizados y la referencia al JSON privado, con un puerto y una base independientes. [Configuración real, pasos y alcance](docs/autenticacion.md#preparación-local-del-modo-real)
+El 13 de diciembre de 2026 se validó Firebase real en el proyecto `securetask-p2-real`, con aplicación en `18085` y PostgreSQL independiente. La configuración Firebase compartida con la práctica original también comparte identidades. Prepara `.env.real` con los valores públicos autorizados y la referencia al JSON privado, con un puerto y una base independientes. [Configuración y alcance](docs/autenticacion.md#preparación-local-del-modo-real) · [Validación manual](docs/validacion-firebase-real.md)
 
 ```powershell
-docker compose --env-file .env.real -p securetask-p2-real-local -f compose.yaml up -d --build --wait
+docker compose --env-file .env.real -p securetask-p2-real -f compose.yaml up -d --build --wait
 ```
 
 Cuentas SQL: la credencial de bootstrap se configura con `EMULATOR_POSTGRES_PASSWORD` o `POSTGRES_PASSWORD`, según el modo. `POSTGRES_MIGRATION_PASSWORD` y `POSTGRES_APP_PASSWORD` se definen por entorno. `POSTGRES_DB` y `POSTGRES_USER` identifican la base real y su cuenta inicial. `APP_PORT` y `APP_ORIGIN` deben coincidir. Las variables `FIREBASE_WEB_*` y `FIREBASE_PROJECT_ID` se aplican al construir. `FIREBASE_SERVICE_ACCOUNT_FILE` es una ruta privada de solo lectura. `GRAFANA_PORT`, `GRAFANA_ADMIN_USER` y `GRAFANA_ADMIN_PASSWORD` controlan el acceso local al dashboard. [Variables de ejemplo](.env.example)
@@ -166,6 +166,6 @@ La regresión consolidada aprobó **124/124 casos de Vitest** y **19/19 de Playw
 
 - [Matriz de cumplimiento](docs/matriz-cumplimiento.md) · [Auditoría y hallazgos](docs/auditoria-tecnica.md) · [Plan de implementación](docs/plan-implementacion.md)
 - [Índice de evidencias](docs/evidencias.md) · [Pruebas](docs/pruebas.md)
-- [Guion de defensa](docs/defensa.md) · [Guía rápida de PowerShell](docs/guia-rapida-defensa.md)
+- [Guía operativa de exposición](docs/guia-exposicion-final.md) · [Guion de defensa](docs/defensa.md) · [Guía rápida de PowerShell](docs/guia-rapida-defensa.md)
 
-La defensa usa el emulador y datos sintéticos. La firma, renovación y revocación con Firebase real quedan pendientes de una prueba autorizada. La durabilidad comprobada corresponde al mismo volumen PostgreSQL tras reinicio y recreación. Grafana y los almacenes de telemetría se ejecutan localmente. [Repositorio SecureTask 2.0](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas)
+La defensa usa el emulador y datos sintéticos. Firebase real quedó validado para el alcance ejecutado. La prueba aislada de audiencia con un token auténtico de otro proyecto quedó fuera del alcance aceptado. La durabilidad comprobada corresponde al mismo volumen PostgreSQL tras reinicio y recreación. Grafana y los almacenes de telemetría se ejecutan localmente. [Repositorio SecureTask 2.0](https://github.com/MartinCordero7/Proyecto-Final-P2-Distribuidas)
